@@ -1,132 +1,83 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
   Check,
   Database,
   GitCompareArrows,
+  KeyRound,
   ShieldCheck,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { STUDY_TYPE_META } from "@/lib/product-catalog";
 
-const SALES_URL =
-  process.env.NEXT_PUBLIC_SALES_URL || "https://wa.me/66927688255";
-
 const WORKFLOW = [
   {
     icon: Database,
-    title: "一键录入商业方案",
-    text: "填入您的新品卖点、预设定价或选址方案，系统自动匹配全泰宏观人口画像与最新竞品数据。",
+    title: "1. 录入研究设计与先验假设",
+    text: "输入泰国目标产品或线下业态参数，系统自动匹配泰国国家统计局（NSO）77 府人口与家庭收入分层分布。",
   },
   {
-    icon: GitCompareArrows,
-    title: "启动人群模拟对抗演练",
-    text: "基于离散选择算法，推演数万名仿真消费者在面对降价、品质差异及竞品夹击时的真实选择。",
+    icon: KeyRound,
+    title: "2. 校验研究者 AI API Key（BYOK）",
+    text: "本学术原型不设商业收费或充值体系；运行推理前须由研究者自行填入 Gemini API Key，确保算力透明隔离。",
   },
   {
     icon: BarChart3,
-    title: "导出降维打击评估报告",
-    text: "实时掌控受众穿透率、价格弹性黄金交叉点及经营死角，在同行盲目摸黑时抢占先机。",
+    title: "3. 离散选择推演与结构化报告",
+    text: "基于 MNL 效用模型与蒙特卡洛抽样计算 P10–P90 预测区间、价格弹性曲线与可追溯仿真血缘。",
+  },
+];
+
+const RESEARCH_SCALES = [
+  {
+    name: "Baseline Pilot",
+    zh: "方向预检 (100 合成样本)",
+    rounds: "40 轮蒙特卡洛",
+    desc: "用于快速验证输入 Schema 与基础效用方向。",
+  },
+  {
+    name: "Standard Cohort",
+    zh: "标准分层 (5,000 合成样本)",
+    rounds: "80 轮蒙特卡洛",
+    desc: "用于单品价格弹性测试与多情景对照实验。",
+  },
+  {
+    name: "Decision Cohort",
+    zh: "进阶样本 (20,000 合成样本)",
+    rounds: "140 轮蒙特卡洛",
+    desc: "用于多竞品替代率分析与细分人群敏感度对比。",
+  },
+  {
+    name: "Full Macro Twin",
+    zh: "全量孪生 (300,000 合成样本)",
+    rounds: "220 轮蒙特卡洛",
+    desc: "用于全泰 77 府宏观加权基准与完整学术实验输出。",
   },
 ];
 
 export default function HomePage() {
-  const [isNavigating, setIsNavigating] = useState(false);
-
-  // 页面加载时自动在底层执行网络握手与 Speculation Rules 预渲染
-  useEffect(() => {
-    // 1. 低优先级触发静默握手
-    try {
-      fetch("https://lazzor.com", { mode: "no-cors", priority: "low" }).catch(() => {});
-    } catch {
-      // ignore
-    }
-
-    // 2. 注入现代浏览器 Speculation Rules API 实现静默预渲染
-    try {
-      if (
-        typeof HTMLScriptElement !== "undefined" &&
-        HTMLScriptElement.supports &&
-        HTMLScriptElement.supports("speculationrules")
-      ) {
-        const specScript = document.createElement("script");
-        specScript.type = "speculationrules";
-        specScript.textContent = JSON.stringify({
-          prerender: [{ source: "list", urls: ["https://lazzor.com"] }],
-        });
-        document.head.appendChild(specScript);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const handlePrewarm = () => {
-    try {
-      fetch("https://lazzor.com", { mode: "no-cors", priority: "high" }).catch(() => {});
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleNavigateToOfficial = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (isNavigating) return;
-    setIsNavigating(true);
-    setTimeout(() => {
-      window.location.href = "https://lazzor.com";
-    }, 480);
-  };
-
   return (
-    <div
-      className="relative w-full min-h-screen bg-black overflow-x-hidden"
-      style={{ perspective: "2000px" }}
-    >
-      <motion.div
-        animate={
-          isNavigating
-            ? { rotateY: -90, scale: 0.92, opacity: 0.15 }
-            : { rotateY: 0, scale: 1, opacity: 1 }
-        }
-        transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-        style={{ transformStyle: "preserve-3d" }}
-        className="w-full min-h-screen flex flex-col bg-base"
-      >
+    <div className="relative w-full min-h-screen bg-black overflow-x-hidden">
+      <div className="w-full min-h-screen flex flex-col bg-base">
         <header className="max-w-7xl mx-auto px-5 sm:px-8 h-20 w-full flex items-center justify-between border-b border-blue-400/10">
           <Link href="/" className="flex items-center">
-            <BrandMark full className="w-32 sm:w-52 h-auto" priority />
+            <BrandMark full priority />
           </Link>
           <nav className="flex items-center gap-2 sm:gap-3">
-            <a
-              href="https://lazzor.com"
-              onClick={handleNavigateToOfficial}
-              onMouseEnter={handlePrewarm}
-              onTouchStart={handlePrewarm}
-              className="px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 text-neutral-200 hover:text-white text-xs sm:text-[13px] font-medium transition-all duration-300 backdrop-blur-md flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <span>清迈 AI 中心官网</span>
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-70" />
-            </a>
-            <div className="hidden md:block">
-              <Link href="/methodology" className="btn-cmai-ghost">
-                方法与数据
-              </Link>
-            </div>
-            <Link href="/login" className="btn-cmai-secondary">
-              登录
+            <Link href="/methodology" className="btn-cmai-ghost">
+              方法论与数据口径
+            </Link>
+            <Link href="/demo/pet-water" className="btn-cmai-secondary">
+              基线案例演示
             </Link>
             <Link
               href="/studies/new?type=PRODUCT_VALIDATION"
               className="btn-cmai-primary"
             >
-              开始测试
+              启动仿真实验
             </Link>
           </nav>
         </header>
@@ -135,36 +86,39 @@ export default function HomePage() {
           <section className="hero-grid max-w-7xl mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-20">
             <div className="max-w-4xl">
               <span className="eyebrow text-blue-300">
-                泰国出海商业沙盘系统
+                Master&apos;s Thesis Research Prototype · Thailand Only (NSO)
               </span>
-              <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.05] text-white mt-5">
-                在资本投入前
+              <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.08] text-white mt-5">
+                泰国数字市场孪生与
                 <br />
-                完成 6.6 亿次真实消费推演
+                离散选择仿真研究系统
               </h1>
               <p className="text-base sm:text-lg text-neutral-400 leading-relaxed max-w-2xl mt-6">
-                从曼谷核心商圈选址，到 Shopee/TikTok 爆品定价。30 万 AI 数字消费者在正式上线前，为你还原真实的市场博弈与转化全貌。
+                硕士学位入学课题研究原型。基于泰国国家统计局（NSO）77 府官方宏观人口与收入分位数据，构建 30 万合成消费人群，结合多项式离散选择模型（MNL）、蒙特卡洛区间估计与研究者自备 AI API Key（BYOK）弱信号推理，开展可复现的市场决策仿真实验。
               </p>
               <div className="flex flex-wrap gap-3 mt-8">
                 <Link href="/demo/pet-water" className="btn-cmai-primary">
-                  免费体验：查看宠物饮水机沙盘报告 <ArrowRight size={14} />
+                  查看泰国基线实验报告 <ArrowRight size={14} />
                 </Link>
-                <Link href="/methodology" className="btn-cmai-secondary">
-                  查看决策模型原理
+                <Link href="/studies/new?type=PRODUCT_VALIDATION" className="btn-cmai-secondary">
+                  新建仿真实验（需填 AI API Key）
+                </Link>
+                <Link href="/methodology" className="btn-cmai-ghost">
+                  阅读模型方法论
                 </Link>
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-2 mt-8 text-xs text-neutral-500">
                 <span className="flex items-center gap-1.5">
-                  <Check size={13} /> 全泰 77 府真实宏观人口结构建模
+                  <Check size={13} /> 仅面向泰国 77 府（NSO 宏观校准）
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check size={13} /> 真实推演“买你 / 买竞品 / 放弃购买”
+                  <Check size={13} /> 非盈利学术原型（无商业收费与充值体系）
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check size={13} /> 剔除主观偏见，离散选择数学校验
+                  <Check size={13} /> 强制 BYOK：需自备 Gemini API Key 运行实验
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Check size={13} /> 生成可沉淀、可回溯的企业级商业报告
+                  <Check size={13} /> 显式区分宏观校准范围与未拟合先验边界
                 </span>
               </div>
             </div>
@@ -174,28 +128,28 @@ export default function HomePage() {
             <div className="max-w-7xl mx-auto px-5 sm:px-8 py-12 grid grid-cols-2 lg:grid-cols-4 gap-6">
               <Metric
                 value="77 府"
-                label="泰国全境人口分布与消费画像深度覆盖"
+                label="泰国全境 NSO 人口结构与收入分位覆盖"
               />
               <Metric
-                value="30万+"
-                label="数字化高仿真消费者在线对抗演练"
+                value="300,000"
+                label="合成数字孪生体基准人口池"
               />
               <Metric
-                value="0 试错成本"
-                label="落地前提前预判价格弹性与亏损陷阱"
+                value="MNL + MC"
+                label="多项式 Logit 效用模型与 P10–P90 区间估计"
               />
               <Metric
-                value="5 分钟"
-                label="快速交付企业级数据决策报告"
+                value="BYOK"
+                label="纯学术开放架构，强制自备 AI API Key 准入"
               />
             </div>
           </section>
 
           <section className="max-w-7xl mx-auto px-5 sm:px-8 py-20">
             <div className="max-w-2xl mb-10">
-              <span className="eyebrow">使用流程</span>
+              <span className="eyebrow">实验流程</span>
               <h2 className="text-3xl font-semibold text-white mt-3">
-                只需 3 步，像玩兵棋推演一样做泰国商业决策
+                三步完成可追溯的泰国市场仿真实验
               </h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -220,12 +174,12 @@ export default function HomePage() {
 
           <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
             <div className="max-w-2xl mb-10">
-              <span className="eyebrow">研究类型</span>
+              <span className="eyebrow">课题场景</span>
               <h2 className="text-3xl font-semibold text-white mt-3">
-                覆盖出海全生命周期：6 大高精准度商业决策场景
+                6 类泰国消费与商业实验场景
               </h2>
               <p className="text-sm text-neutral-400 mt-3">
-                针对不同业态深度建模，精准评估到店率、转化率与客单价，绝不做泛泛而谈的粗暴预测。
+                覆盖新品验证、定价弹性、线下门店、商圈选址、广告素材测试与经营情景推演。
               </p>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -253,24 +207,53 @@ export default function HomePage() {
             </div>
           </section>
 
-          <section className="max-w-7xl mx-auto px-5 sm:px-8 pb-20">
+          <section className="border-y border-neutral-900 bg-[#0d0d0d]">
+            <div className="max-w-7xl mx-auto px-5 sm:px-8 py-20">
+              <div className="max-w-2xl mb-10">
+                <span className="eyebrow">实验算力规模与准入说明</span>
+                <h2 className="text-3xl font-semibold text-white mt-3">
+                  学术免费 · 自备 AI API Key（BYOK）准入机制
+                </h2>
+                <p className="text-sm text-neutral-400 mt-3">
+                  本项目已移除全部商业计费与积分体系。研究者可在下方 4 种样本规模中自由切换，仅需在提交实验前填入有效的 Gemini API Key 即可启动推演。
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                {RESEARCH_SCALES.map(scale => (
+                  <div key={scale.name} className="cmai-card p-6">
+                    <span className="eyebrow">{scale.name}</span>
+                    <div className="text-lg font-semibold text-white mt-3">
+                      {scale.zh}
+                    </div>
+                    <p className="text-xs font-mono text-blue-300 mt-1">
+                      {scale.rounds} · 学术免费 (BYOK)
+                    </p>
+                    <p className="text-xs text-neutral-400 leading-relaxed mt-4">
+                      {scale.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="max-w-7xl mx-auto px-5 sm:px-8 py-20">
             <div className="cmai-card p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-10">
               <div>
                 <ShieldCheck size={24} className="text-neutral-300" />
                 <h2 className="text-2xl font-semibold text-white mt-5">
-                  多维数据穿透，为每一项商业决策保驾护航
+                  方法论边界与实证声明
                 </h2>
                 <p className="text-sm text-neutral-400 leading-relaxed mt-3">
-                  结合全泰宏观经济统计与离散选择算法，为您深度剖析新品受众、竞品壁垒与价格敏感度，
-                  帮您在真实大预算投入前清障排毒。
+                  系统严格区分官方宏观人口校准与局部专家先验假设，防止将未拟合的先验系数误作真实交易流水结论。
                 </p>
               </div>
               <div className="space-y-3 text-sm text-neutral-300">
                 {[
-                  "人口与收入：精准同步泰国国家统计局（NSO）宏观微观数据",
-                  "消费者选择：真实推演“买你 / 买竞品 / 放弃购买”博弈",
-                  "算法深度校验：数学模型多重验证，剔除 LLM 虚假幻觉",
-                  "竞品对比推演：基于实测报价与全网口碑，还原真实战场",
+                  "人口与收入：同步泰国国家统计局（NSO）77 府公开宏观与收入分位统计",
+                  "离散选择建模：对焦点方案、竞品与不购买选项进行 MNL 效用博弈计算",
+                  "LLM 弱信号隔离：大语言模型仅提供受限结构化弱信号，不直接替代数值估计",
+                  "可复现血缘：每份报告均附带 study_id、版本快照与校准/验证双层范围声明",
                 ].map(item => (
                   <div
                     key={item}
@@ -286,108 +269,21 @@ export default function HomePage() {
               </div>
             </div>
           </section>
-
-          <section className="border-y border-neutral-900 bg-[#0d0d0d]">
-            <div className="max-w-7xl mx-auto px-5 sm:px-8 py-20">
-              <div className="max-w-2xl mb-10">
-                <span className="eyebrow">套餐与价格</span>
-                <h2 className="text-3xl font-semibold text-white mt-3">
-                  零门槛试错，到企业级深度商研决策
-                </h2>
-                <p className="text-sm text-neutral-400 mt-3">
-                  基础模拟灵活支持积分即用；深度决策按次生成全面可行性分析。
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                <PricingCard
-                  name="免费预览"
-                  price="免费"
-                  note="每个账号 1 次"
-                  items={[
-                    "100 人 AI 模拟消费人群",
-                    "快速预检方案与需求验证",
-                    "快速生成基础测评视点",
-                  ]}
-                />
-                <PricingCard
-                  name="基础模拟"
-                  price="5 积分"
-                  note="有效邀请码可赠送一次"
-                  items={[
-                    "5,000 人 AI 模拟消费人群",
-                    "快速比较价格、卖点和方案",
-                    "适合日常小范围测试",
-                  ]}
-                />
-                <PricingCard
-                  name="基础决策"
-                  price="฿990 / 次"
-                  note="购买 1 次并赠送 1 积分"
-                  items={[
-                    "20,000 人 AI 模拟消费人群",
-                    "进阶消费者决策模型",
-                    "生成基础决策报告",
-                  ]}
-                />
-                <PricingCard
-                  name="深度决策"
-                  price="฿7,900 / 次起"
-                  note="单次专业决策包另赠 10 积分"
-                  items={[
-                    "300,000 人 AI 模拟消费人群",
-                    "完整竞品、价格与风险分析",
-                    "生成正式商业决策报告",
-                  ]}
-                  featured
-                />
-              </div>
-              <p className="text-[11px] text-neutral-500 mt-5">
-                所有价格以泰铢计；当前使用页面固定收款码，扫码后由人工核验到账再入账。企业数据校准与历史回测按项目另行签约，不属于当前自助套餐。
-              </p>
-            </div>
-          </section>
-
-          <section className="border-t border-neutral-900">
-            <div className="max-w-7xl mx-auto px-5 sm:px-8 py-16 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-              <div>
-                <span className="eyebrow">开始比较方案</span>
-                <h2 className="text-2xl font-semibold text-white mt-2">
-                  创建第一个泰国消费品研究
-                </h2>
-              </div>
-              <Link href="/login" className="btn-cmai-primary">
-                注册并开始 <ArrowRight size={14} />
-              </Link>
-            </div>
-          </section>
         </main>
 
         <footer className="border-t border-neutral-900">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-neutral-500">
             <div className="flex items-center gap-3">
-              <span>Chiang Mai AI Center · Thailand</span>
+              <span>Thailand Digital Market Twin · Master&apos;s Thesis Research Prototype</span>
             </div>
             <div className="flex gap-4">
-              <a
-                href="https://lazzor.com"
-                onClick={handleNavigateToOfficial}
-                onMouseEnter={handlePrewarm}
-                onTouchStart={handlePrewarm}
-                className="text-neutral-400 hover:text-white transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                <span>清迈 AI 中心官网</span>
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
-              <Link href="/methodology">方法</Link>
-              <Link href="/terms">条款</Link>
-              <Link href="/privacy">隐私</Link>
-              <a href={SALES_URL} target="_blank" rel="noopener noreferrer">
-                销售联系
-              </a>
+              <Link href="/methodology">方法论</Link>
+              <Link href="/demo/pet-water">基线演示</Link>
+              <Link href="/studies/new">启动实验</Link>
             </div>
           </div>
         </footer>
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -399,49 +295,6 @@ function Metric({ value, label }: { value: string; label: string }) {
         {value}
       </div>
       <div className="text-xs text-neutral-500 mt-2">{label}</div>
-    </div>
-  );
-}
-
-function PricingCard({
-  name,
-  price,
-  note,
-  items,
-  featured = false,
-}: {
-  name: string;
-  price: string;
-  note: string;
-  items: string[];
-  featured?: boolean;
-}) {
-  return (
-    <div className={`cmai-card p-6 ${featured ? "border-neutral-600" : ""}`}>
-      <span className="eyebrow">{name}</span>
-      <div className="text-2xl font-semibold text-white mt-4">{price}</div>
-      <p className="text-xs text-neutral-500 mt-1">{note}</p>
-      <div className="space-y-2 mt-6">
-        {items.map(item => (
-          <div
-            key={item}
-            className="flex items-start gap-2 text-xs text-neutral-300"
-          >
-            <Check size={13} className="text-emerald-400 mt-0.5 shrink-0" />
-            <span>{item}</span>
-          </div>
-        ))}
-      </div>
-      <Link
-        href="/login"
-        className={
-          featured
-            ? "btn-cmai-primary mt-7 w-full"
-            : "btn-cmai-secondary mt-7 w-full"
-        }
-      >
-        开始使用
-      </Link>
     </div>
   );
 }

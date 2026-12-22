@@ -369,7 +369,7 @@ export function NewStudyWizard() {
           <div className="eyebrow mb-2">需要登录工作区</div>
           <h2 className="text-lg font-semibold text-white">登录后创建研究</h2>
           <p className="text-sm text-neutral-400 mt-2">
-            项目输入、报告和积分都会保存在您的独立工作区中。
+            实验输入与仿真报告会保存在您的研究工作区中（提交运行须在最后一步填写您自己的 Gemini API Key）。
           </p>
           <Link
             href={`/login?next=${encodeURIComponent(returnPath)}`}
