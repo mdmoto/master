@@ -72,7 +72,7 @@
     },
     {
       "source_id": "PROJECT_ENGINEERING_PRIOR",
-      "title": "Lazzor Engineering Choice Priors and Behavioral Baseline",
+      "title": "Thailand Localized Expert Choice Priors and Behavioral Baseline",
       "source_type": "assumption",
       "observed": false,
       "note": "Migrated from the prototype into an explicit replaceable profile; it must not be presented as empirical calibration."

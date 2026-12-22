@@ -157,7 +157,7 @@ class ApiProductFlowTests(unittest.TestCase):
                 "test-registration-key-with-more-than-thirty-two-characters"
             ),
             "VERIFICATION_FROM_EMAIL": (
-                "Chiang Mai AI Center <verify@auth.lazzor.com>"
+                "Thailand Market Twin Lab <verify@research.local>"
             ),
         }
         payload = {
@@ -247,7 +247,7 @@ class ApiProductFlowTests(unittest.TestCase):
                 "test-registration-key-with-more-than-thirty-two-characters"
             ),
             "VERIFICATION_FROM_EMAIL": (
-                "Chiang Mai AI Center <verify@auth.lazzor.com>"
+                "Thailand Market Twin Lab <verify@research.local>"
             ),
             "REGISTRATION_IP_HOURLY_LIMIT": "1",
             "REGISTRATION_EMAIL_HOURLY_LIMIT": "3",

@@ -63,9 +63,7 @@ never converted into sales.
 The older `data_catalog/thailand_market_priors_v1.json` remains the explicit
 engineering-prior base from which the official aggregate profile is built.
 
-The profile may be replaced or overridden by observed data. Enterprise and
-Deep plans expose this path, while lower plans ignore customer coefficient
-overrides and disclose that fact.
+The profile may be replaced or overridden by empirical observed choice sets in full-cohort experimental configurations.
 
 ## Choice model
 
@@ -78,7 +76,7 @@ multinomial choice set:
 
 Price, affordability, quality, trust, reviews, novelty, convenience, social
 influence, category engagement, localization, and—where relevant—distance
-enter utility separately. Deep and Enterprise add random taste heterogeneity.
+enter utility separately. Extended cohort configurations support random taste heterogeneity.
 
 ## Fitting observed choices
 

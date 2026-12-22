@@ -1,31 +1,25 @@
-# Thailand Market Twin Web
+# Thailand Digital Market Twin — Web Interface
 
-The production customer site and workspace for Thailand Market Twin.
+Trilingual (`EN` / `ไทย` / `中文`) Next.js static research workspace for the Thailand Digital Market Twin Master's thesis prototype.
 
-Canonical production endpoints are declared in
-`deployment/production.json`. Every production build runs a configuration check
-that rejects the retired API service, wildcard Cloud Run access, and unknown
-API origins.
-
-## Local development
+## Local Development
 
 ```bash
 npm install
 npm run dev
 ```
 
-Use `.env.local` only for local overrides:
+Configure `.env.local` if pointing to a custom FastAPI backend endpoint:
 
 ```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8080
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-## Validation
+## Static Build
 
 ```bash
 npm run build
-npm run build:sites
 ```
 
-The supported public frontend is `https://ai.lazzor.com`.
+Exports static assets to `out/` for deployment on Cloudflare Pages (`https://thailand-market-twin-academic.pages.dev`).

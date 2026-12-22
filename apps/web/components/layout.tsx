@@ -8,41 +8,52 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Database,
   FileText,
   FlaskConical,
-  KeyRound,
   LayoutDashboard,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
-import { LanguageSwitcher, Locale, useLocale } from "@/lib/i18n";
+import { LanguageSwitcher, Locale, TOPBAR_I18N, useLocale } from "@/lib/i18n";
 
-const NAV_LABELS: Record<Locale, { workspace: string; dashboard: string; studies: string; templates: string; methodology: string; openAccess: string; byokNote: string }> = {
+const NAV_LABELS: Record<
+  Locale,
+  {
+    workspace: string;
+    dashboard: string;
+    studies: string;
+    templates: string;
+    methodology: string;
+    calibTitle: string;
+    calibSub: string;
+  }
+> = {
   en: {
     workspace: "Research Workspace",
-    dashboard: "Dashboard",
-    studies: "Studies",
-    templates: "Templates",
+    dashboard: "Workspace",
+    studies: "Experiments",
+    templates: "Presets",
     methodology: "Methodology",
-    openAccess: "Open Academic Access",
-    byokNote: "Thailand NSO · BYOK Mode",
+    calibTitle: "Thailand NSO · 77 Provinces",
+    calibSub: "MNL + Monte Carlo v2.1",
   },
   th: {
     workspace: "พื้นที่งานวิจัย",
-    dashboard: "แดชบอร์ด",
-    studies: "โครงการวิจัย",
-    templates: "เทมเพลต",
+    dashboard: "พื้นที่ทดลอง",
+    studies: "ทะเบียนการทดลอง",
+    templates: "ชุดรูปแบบมาตรฐาน",
     methodology: "ระเบียบวิธีวิจัย",
-    openAccess: "เปิดใช้งานเพื่อการวิจัย",
-    byokNote: "ข้อมูล NSO ไทย · ใช้ Key ส่วนตัว",
+    calibTitle: "ข้อมูล NSO ไทย · 77 จังหวัด",
+    calibSub: "MNL + Monte Carlo v2.1",
   },
   zh: {
     workspace: "研究工作区",
-    dashboard: "控制台",
-    studies: "研究项目",
-    templates: "模板库",
+    dashboard: "实验台",
+    studies: "实验项目",
+    templates: "场景预设",
     methodology: "方法与数据",
-    openAccess: "学术开放直通",
-    byokNote: "泰国 NSO · BYOK 模式",
+    calibTitle: "泰国 NSO · 77 府宏观校准",
+    calibSub: "MNL + Monte Carlo v2.1",
   },
 };
 
@@ -121,12 +132,12 @@ export function Sidebar() {
           )}
         >
           <div className="flex items-center gap-2 text-xs font-medium text-neutral-200 justify-center sm:justify-start">
-            <KeyRound size={13} className="text-blue-300 shrink-0" />
-            {!collapsed && <span className="truncate">{t.openAccess}</span>}
+            <Database size={13} className="text-blue-300 shrink-0" />
+            {!collapsed && <span className="truncate">{t.calibTitle}</span>}
           </div>
           {!collapsed && (
             <div className="text-[10px] font-mono text-neutral-400">
-              {t.byokNote}
+              {t.calibSub}
             </div>
           )}
         </div>
@@ -145,20 +156,39 @@ export function Sidebar() {
 
 export function TopBar({
   title,
+  titleKey,
+  showNewExperimentButton = false,
   actions,
 }: {
   title?: string;
+  titleKey?: string;
+  showNewExperimentButton?: boolean;
   actions?: React.ReactNode;
 }) {
+  const { locale } = useLocale();
+  const localized = titleKey ? TOPBAR_I18N[titleKey]?.[locale] : undefined;
+  const resolvedTitle = localized?.title ?? title;
+
   return (
-    <header className="flex items-center justify-between px-5 sm:px-8 h-16 border-b border-neutral-900 bg-black/80 backdrop-blur-md sticky top-0 z-30">
-      {title && (
-        <h1 className="text-sm font-semibold text-neutral-100 tracking-tight">
-          {title}
+    <header className="flex items-center justify-between px-5 sm:px-8 h-16 border-b border-neutral-900 bg-black/80 backdrop-blur-md sticky top-0 z-30 gap-3">
+      {resolvedTitle && (
+        <h1 className="text-sm font-semibold text-neutral-100 tracking-tight truncate">
+          {resolvedTitle}
         </h1>
       )}
-      <div className="flex items-center gap-3 ml-auto">
+      <div className="flex items-center gap-3 ml-auto shrink-0">
         <LanguageSwitcher compact />
+        {showNewExperimentButton && (
+          <Link href="/studies/new" className="btn-primary text-xs">
+            <span>+</span>{" "}
+            {localized?.newStudyBtn ||
+              (locale === "en"
+                ? "New Experiment"
+                : locale === "th"
+                  ? "สร้างการทดลองใหม่"
+                  : "新建实验")}
+          </Link>
+        )}
         {actions}
       </div>
     </header>

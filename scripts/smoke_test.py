@@ -78,7 +78,7 @@ def register(
             "email": email,
             "password": password,
             "name": "Production Smoke Test",
-            "company": "Lazzor QA",
+            "company": "Research Validation",
         },
     )
     expect(status, 201, "registration failed")

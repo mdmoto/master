@@ -3,16 +3,18 @@ import { AppShell, TopBar } from "@/components/layout";
 import { Card } from "@/components/ui";
 import { StudyViewClient } from "./view-client";
 
-export const metadata = { title: "项目详情 — Chiang Mai AI Center" };
+export const metadata = {
+  title: "Experiment Specification — Thailand Digital Market Twin",
+};
 
 export default function StudyViewPage() {
   return (
     <AppShell>
-      <TopBar title="项目详情" />
+      <TopBar titleKey="studyView" />
       <Suspense
         fallback={
           <div className="p-8">
-            <Card>正在读取项目…</Card>
+            <Card>Loading experiment specification…</Card>
           </div>
         }
       >

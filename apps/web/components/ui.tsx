@@ -2,10 +2,8 @@
 
 import { clsx } from "clsx";
 import { useState, useEffect } from "react";
+import { Locale, PLAN_I18N, useLocale } from "@/lib/i18n";
 
-// ─────────────────────────────────────────
-// Status Badge (CMAI / Lazzor pill style)
-// ─────────────────────────────────────────
 type StatusType =
   | "DRAFT" | "PARSING" | "NEEDS_CONFIRMATION" | "READY"
   | "QUEUED" | "PREPARING_POPULATION" | "COLLECTING_PUBLIC_EVIDENCE"
@@ -14,42 +12,43 @@ type StatusType =
   | "COMPLETED" | "PAUSED" | "RETRYING" | "FAILED_RECOVERABLE"
   | "FAILED_FINAL" | "CANCEL_REQUESTED" | "CANCELLED" | "EXPIRED";
 
-const STATUS_CONFIG: Record<StatusType, { label: string; dot: string; text: string }> = {
-  DRAFT:                { label: "草稿",       dot: "bg-neutral-500", text: "text-neutral-400" },
-  PARSING:              { label: "解析中",     dot: "bg-sky-400 animate-pulse", text: "text-sky-400" },
-  NEEDS_CONFIRMATION:   { label: "待确认",     dot: "bg-amber-400 animate-pulse", text: "text-amber-400" },
-  READY:                { label: "准备就绪",   dot: "bg-emerald-400", text: "text-emerald-400" },
-  QUEUED:               { label: "排队中",     dot: "bg-sky-400", text: "text-sky-400" },
-  PREPARING_POPULATION: { label: "构建AI人群", dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  COLLECTING_PUBLIC_EVIDENCE: { label: "采集市场证据", dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  GENERATING_POPULATION: { label: "生成AI人群", dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  RUNNING_AGENTS:       { label: "AI人群分析", dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  RUNNING_SIMULATION:   { label: "市场模拟",   dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  RUNNING_SCENARIOS:    { label: "情景对比",   dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  GENERATING_REPORT:    { label: "生成报告",   dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
-  COMPLETED:            { label: "已完成",     dot: "bg-emerald-400", text: "text-emerald-400" },
-  PAUSED:               { label: "已暂停",     dot: "bg-amber-400", text: "text-amber-400" },
-  RETRYING:             { label: "重试中",     dot: "bg-amber-500 animate-pulse", text: "text-amber-400" },
-  FAILED_RECOVERABLE:   { label: "可恢复失败", dot: "bg-amber-500", text: "text-amber-400" },
-  FAILED_FINAL:         { label: "已失败",     dot: "bg-rose-500", text: "text-rose-400" },
-  CANCEL_REQUESTED:     { label: "取消中",     dot: "bg-neutral-500", text: "text-neutral-400" },
-  CANCELLED:            { label: "已取消",     dot: "bg-neutral-500", text: "text-neutral-400" },
-  EXPIRED:              { label: "已过期",     dot: "bg-neutral-500", text: "text-neutral-400" },
+const STATUS_CONFIG: Record<
+  StatusType,
+  { label: Record<Locale, string>; dot: string; text: string }
+> = {
+  DRAFT: { label: { en: "Draft", th: "ฉบับร่าง", zh: "草稿" }, dot: "bg-neutral-500", text: "text-neutral-400" },
+  PARSING: { label: { en: "Parsing", th: "กำลังแยกข้อมูล", zh: "解析中" }, dot: "bg-sky-400 animate-pulse", text: "text-sky-400" },
+  NEEDS_CONFIRMATION: { label: { en: "Awaiting Confirmation", th: "รอยืนยัน", zh: "待确认" }, dot: "bg-amber-400 animate-pulse", text: "text-amber-400" },
+  READY: { label: { en: "Ready", th: "พร้อมประมวลผล", zh: "准备就绪" }, dot: "bg-emerald-400", text: "text-emerald-400" },
+  QUEUED: { label: { en: "Queued", th: "อยู่ในคิว", zh: "排队中" }, dot: "bg-sky-400", text: "text-sky-400" },
+  PREPARING_POPULATION: { label: { en: "Sampling Cohort", th: "เตรียมประชากรจำลอง", zh: "构建合成样本" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  COLLECTING_PUBLIC_EVIDENCE: { label: { en: "Collecting Evidence", th: "รวบรวมหลักฐานสาธารณะ", zh: "检索公开证据" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  GENERATING_POPULATION: { label: { en: "Synthesizing Agents", th: "สร้างตัวแทนสังเคราะห์", zh: "生成合成个体" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  RUNNING_AGENTS: { label: { en: "Extracting Weak Signals", th: "สกัดสัญญาณเชิงคุณภาพ", zh: "提取定性弱信号" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  RUNNING_SIMULATION: { label: { en: "Running MNL & MC", th: "ประมวลผล MNL & MC", zh: "MNL 与蒙特卡洛计算" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  RUNNING_SCENARIOS: { label: { en: "Comparing Scenarios", th: "เปรียบเทียบทางเลือก", zh: "情景对照计算" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  GENERATING_REPORT: { label: { en: "Compiling Lineage", th: "สร้างรายงานผล", zh: "编译血缘报告" }, dot: "bg-violet-400 animate-pulse", text: "text-violet-400" },
+  COMPLETED: { label: { en: "Completed", th: "เสร็จสมบูรณ์", zh: "已完成" }, dot: "bg-emerald-400", text: "text-emerald-400" },
+  PAUSED: { label: { en: "Paused", th: "หยุดชั่วคราว", zh: "已暂停" }, dot: "bg-amber-400", text: "text-amber-400" },
+  RETRYING: { label: { en: "Retrying", th: "กำลังลองใหม่", zh: "重试中" }, dot: "bg-amber-500 animate-pulse", text: "text-amber-400" },
+  FAILED_RECOVERABLE: { label: { en: "Recoverable Error", th: "ขัดข้อง (รันใหม่ได้)", zh: "可重试中断" }, dot: "bg-amber-500", text: "text-amber-400" },
+  FAILED_FINAL: { label: { en: "Failed", th: "ล้มเหลว", zh: "执行失败" }, dot: "bg-rose-500", text: "text-rose-400" },
+  CANCEL_REQUESTED: { label: { en: "Cancelling", th: "กำลังยกเลิก", zh: "取消中" }, dot: "bg-neutral-500", text: "text-neutral-400" },
+  CANCELLED: { label: { en: "Cancelled", th: "ยกเลิกแล้ว", zh: "已取消" }, dot: "bg-neutral-500", text: "text-neutral-400" },
+  EXPIRED: { label: { en: "Expired", th: "หมดเวลา", zh: "已超时" }, dot: "bg-neutral-500", text: "text-neutral-400" },
 };
 
 export function StatusBadge({ status }: { status: StatusType }) {
+  const { locale } = useLocale();
   const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.DRAFT;
   return (
     <span className={clsx("inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-neutral-800 bg-[#070707]", cfg.text)}>
       <span className={clsx("w-1.5 h-1.5 rounded-full shrink-0", cfg.dot)} />
-      {cfg.label}
+      {cfg.label[locale]}
     </span>
   );
 }
 
-// ─────────────────────────────────────────
-// Plan Badge
-// ─────────────────────────────────────────
 type PlanCode =
   | "PREVIEW"
   | "STANDARD"
@@ -58,35 +57,22 @@ type PlanCode =
   | "DEEP"
   | "ENTERPRISE";
 
-const PLAN_LABELS: Record<PlanCode, string> = {
-  PREVIEW: "免费预览",
-  STANDARD: "基础模拟",
-  BASIC_DECISION: "基础决策",
-  PROFESSIONAL: "深度决策",
-  DEEP: "专属研究",
-  ENTERPRISE: "企业定制",
-};
-
 export function PlanBadge({ plan }: { plan: PlanCode }) {
+  const { locale } = useLocale();
+  const label = PLAN_I18N[plan]?.[locale]?.short ?? plan;
   return (
     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium font-mono border border-neutral-800 bg-[#070707] text-neutral-300">
-      {PLAN_LABELS[plan]}
+      {label}
     </span>
   );
 }
 
-// ─────────────────────────────────────────
-// Skeleton Loader
-// ─────────────────────────────────────────
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div className={clsx("animate-pulse bg-neutral-900 rounded-lg", className)} />
   );
 }
 
-// ─────────────────────────────────────────
-// Empty State
-// ─────────────────────────────────────────
 export function EmptyState({
   icon,
   title,
@@ -110,9 +96,6 @@ export function EmptyState({
   );
 }
 
-// ─────────────────────────────────────────
-// Card
-// ─────────────────────────────────────────
 export function Card({
   children,
   className,
@@ -124,14 +107,13 @@ export function Card({
   className?: string;
   onClick?: () => void;
   hover?: boolean;
-  /** Optional quiet signal — a single small dot, nothing more. */
   accent?: "jade" | "gold" | "clay";
 }) {
   const dotColor = accent === "jade" ? "var(--color-positive)" : accent === "clay" ? "var(--color-negative)" : accent === "gold" ? "var(--color-accent)" : undefined;
   return (
     <div
       className={clsx(
-        "cmai-card p-6 relative",
+        "surface-card p-6 relative",
         hover && "cursor-pointer hover:bg-[#171717]",
         className
       )}
@@ -145,9 +127,6 @@ export function Card({
   );
 }
 
-// ─────────────────────────────────────────
-// CountUp — animates a number from 0 to value
-// ─────────────────────────────────────────
 export function CountUp({ value, duration = 700 }: { value: number; duration?: number }) {
   const [display, setDisplay] = useState(0);
 
@@ -168,9 +147,6 @@ export function CountUp({ value, duration = 700 }: { value: number; duration?: n
   return <span className="tabular-nums">{display}</span>;
 }
 
-// ─────────────────────────────────────────
-// Input
-// ─────────────────────────────────────────
 export function Input({
   label,
   error,
@@ -191,7 +167,7 @@ export function Input({
         </label>
       )}
       <input
-        className={clsx("input-cmai", error && "border-rose-500/50", className)}
+        className={clsx("input-research", error && "border-rose-500/50", className)}
         {...props}
       />
       {error && <p className="text-xs text-rose-400">{error}</p>}
@@ -200,9 +176,6 @@ export function Input({
   );
 }
 
-// ─────────────────────────────────────────
-// Spinner
-// ─────────────────────────────────────────
 export function Spinner({ size = 18 }: { size?: number }) {
   return (
     <svg
@@ -230,9 +203,6 @@ export function Spinner({ size = 18 }: { size?: number }) {
   );
 }
 
-// ─────────────────────────────────────────
-// Progress Bar
-// ─────────────────────────────────────────
 export function ProgressBar({
   value,
   max = 100,

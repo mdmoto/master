@@ -630,7 +630,7 @@ def _auto_seed_admin_users() -> None:
                     email=email,
                     password_hash=hash_password(bootstrap_password),
                     name="系统管理员",
-                    company="Chiang Mai AI Center",
+                    company="Thailand Market Twin Lab",
                     invite_status="ADMIN_AUTO_SEEDED",
                     credits_balance=1000,
                     free_preview_runs_balance=100,
@@ -1770,8 +1770,7 @@ async def run_simulation(
         raise HTTPException(
             status_code=409,
             detail=(
-                f"{plan_code} 的独立执行后端尚未部署，"
-                "系统不会扣费。当前请选择可自助运行的深度决策。"
+                f"{plan_code} 队列执行器当前未启用，请选择标准分层或全量宏观孪生样本规模。"
             ),
         )
 
@@ -1903,7 +1902,7 @@ async def run_simulation(
         ) from error
 
     billing_reference = f"{user.id}:{request_key}"
-    # Academic BYOK edition: commercial billing/quota gate disabled
+    # Research prototype: cohort runs are authorized via client-supplied X-AI-API-Key
     reservation = {
         "deducted_credits": 0,
         "entitlement_code": "ACADEMIC_BYOK",
@@ -1974,8 +1973,7 @@ async def run_simulation(
             raise HTTPException(
                 status_code=503,
                 detail=(
-                    "后台任务暂时无法启动，预留的积分或决策次数"
-                    "已自动退回，请稍后重试。"
+                    "后台仿真任务暂时无法启动，请检查服务状态后重试。"
                 ),
             ) from error
 
@@ -2102,7 +2100,7 @@ async def run_simulation(
             raise HTTPException(status_code=400, detail=str(error)) from error
         raise HTTPException(
             status_code=500,
-            detail="模拟失败，预留的积分或决策次数已自动退回；项目可以重新运行。",
+            detail="仿真执行中断，请检查输入参数或 API 密钥配置后重新运行。",
         ) from error
 
 

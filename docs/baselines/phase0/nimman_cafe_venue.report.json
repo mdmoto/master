@@ -1359,7 +1359,7 @@
           "observed": false,
           "source_id": "PROJECT_ENGINEERING_PRIOR",
           "source_type": "assumption",
-          "title": "Lazzor Engineering Choice Priors and Behavioral Baseline"
+          "title": "Thailand Localized Expert Choice Priors and Behavioral Baseline"
         }
       ],
       "status": "official_macro_population_with_localized_choice_priors",

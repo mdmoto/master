@@ -5,17 +5,85 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, LayoutGrid, List, Search } from "lucide-react";
 import { listStudiesApi, StudyListItem } from "@/lib/api-client";
 import { STUDY_TYPE_META } from "@/lib/product-catalog";
+import { Locale, STUDY_TYPE_I18N, useLocale } from "@/lib/i18n";
 import { Card, EmptyState, PlanBadge, StatusBadge } from "@/components/ui";
 import { formatRelativeTime } from "@/lib/utils";
 
-const STATUS_FILTERS = [
-  { label: "全部", value: "" },
-  { label: "已完成", value: "COMPLETED" },
-  { label: "待运行", value: "READY" },
-  { label: "失败可重试", value: "FAILED_RECOVERABLE" },
-];
+const LIST_COPY: Record<
+  Locale,
+  {
+    loading: string;
+    offline: string;
+    newStudy: string;
+    demo: string;
+    searchPlaceholder: string;
+    all: string;
+    completed: string;
+    ready: string;
+    recoverable: string;
+    totalPrefix: string;
+    totalSuffix: string;
+    emptyMatch: string;
+    emptyMatchDesc: string;
+    emptyFirstDesc: string;
+  }
+> = {
+  en: {
+    loading: "Loading experiment registry…",
+    offline:
+      "Local simulation API is currently not connected. You can configure a new experiment specification or inspect the Thailand baseline study.",
+    newStudy: "New Experiment",
+    demo: "Baseline Study",
+    searchPlaceholder: "Filter experiments by title…",
+    all: "All",
+    completed: "Completed",
+    ready: "Ready",
+    recoverable: "Recoverable",
+    totalPrefix: "Showing",
+    totalSuffix: "experiments",
+    emptyMatch: "No matching experiments",
+    emptyMatchDesc: "Adjust your search query or status filter.",
+    emptyFirstDesc: "Initialize your first Thailand discrete-choice experiment.",
+  },
+  th: {
+    loading: "กำลังโหลดทะเบียนการทดลอง…",
+    offline:
+      "ยังไม่ได้เชื่อมต่อเซิร์ฟเวอร์ประมวลผลในเครื่อง คุณสามารถตั้งค่าการทดลองใหม่หรือเปิดดูรายงานกรณีศึกษาอ้างอิงของไทยได้ทันที",
+    newStudy: "สร้างการทดลองใหม่",
+    demo: "กรณีศึกษาอ้างอิง",
+    searchPlaceholder: "ค้นหาชื่อการทดลอง…",
+    all: "ทั้งหมด",
+    completed: "เสร็จสมบูรณ์",
+    ready: "พร้อมรัน",
+    recoverable: "รันใหม่ได้",
+    totalPrefix: "แสดง",
+    totalSuffix: "รายการ",
+    emptyMatch: "ไม่พบการทดลองที่ตรงเงื่อนไข",
+    emptyMatchDesc: "ลองเปลี่ยนคำค้นหาหรือตัวกรองสถานะ",
+    emptyFirstDesc: "สร้างโครงการทดลองแบบจำลองการเลือกผู้บริโภคไทยรายการแรก",
+  },
+  zh: {
+    loading: "正在读取实验记录…",
+    offline:
+      "本地仿真后端当前未连接。您仍可配置实验参数流程，或直接查阅内置泰国基线对照报告。",
+    newStudy: "新建实验",
+    demo: "查看基线案例",
+    searchPlaceholder: "按实验名称筛选…",
+    all: "全部",
+    completed: "已完成",
+    ready: "待运行",
+    recoverable: "可重试",
+    totalPrefix: "共",
+    totalSuffix: "项实验",
+    emptyMatch: "未找到匹配实验",
+    emptyMatchDesc: "请调整搜索关键词或状态筛选条件。",
+    emptyFirstDesc: "创建第一个泰国离散选择仿真实验项目。",
+  },
+};
 
 export function StudiesClient() {
+  const { locale } = useLocale();
+  const t = LIST_COPY[locale];
   const [studies, setStudies] = useState<StudyListItem[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -26,9 +94,16 @@ export function StudiesClient() {
   useEffect(() => {
     listStudiesApi()
       .then(setStudies)
-      .catch(err => setError(err instanceof Error ? err.message : "读取项目失败"))
+      .catch(err => setError(err instanceof Error ? err.message : "offline"))
       .finally(() => setLoading(false));
   }, []);
+
+  const statusFilters = [
+    { label: t.all, value: "" },
+    { label: t.completed, value: "COMPLETED" },
+    { label: t.ready, value: "READY" },
+    { label: t.recoverable, value: "FAILED_RECOVERABLE" },
+  ];
 
   const filtered = useMemo(
     () =>
@@ -36,27 +111,28 @@ export function StudiesClient() {
         const matchesSearch = study.name
           .toLowerCase()
           .includes(search.toLowerCase());
-        const matchesStatus =
-          !statusFilter || study.status === statusFilter;
+        const matchesStatus = !statusFilter || study.status === statusFilter;
         return matchesSearch && matchesStatus;
       }),
     [search, statusFilter, studies],
   );
 
   if (loading) {
-    return <div className="p-8 text-sm text-neutral-400">正在读取项目…</div>;
+    return <div className="p-8 text-sm text-neutral-400">{t.loading}</div>;
   }
 
   return (
     <div className="p-5 sm:p-8 space-y-6 max-w-7xl mx-auto">
       {error && (
         <Card>
-          <p className="text-sm text-neutral-300">
-            Backend API not connected yet. You can create a new simulation study or view the built-in Thailand baseline demo.
-          </p>
+          <p className="text-sm text-neutral-300">{t.offline}</p>
           <div className="flex gap-3 mt-4">
-            <Link href="/studies/new" className="btn-cmai-primary">New Study</Link>
-            <Link href="/demo/pet-water" className="btn-cmai-secondary">Baseline Demo</Link>
+            <Link href="/studies/new" className="btn-research-primary">
+              {t.newStudy}
+            </Link>
+            <Link href="/demo/pet-water" className="btn-research-secondary">
+              {t.demo}
+            </Link>
           </div>
         </Card>
       )}
@@ -70,14 +146,14 @@ export function StudiesClient() {
               />
               <input
                 type="search"
-                placeholder="搜索项目名称…"
+                placeholder={t.searchPlaceholder}
                 value={search}
                 onChange={event => setSearch(event.target.value)}
-                className="input-lazzor pl-10"
+                className="input-research pl-10"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {STATUS_FILTERS.map(filter => (
+              {statusFilters.map(filter => (
                 <button
                   key={filter.value}
                   onClick={() => setStatusFilter(filter.value)}
@@ -92,14 +168,14 @@ export function StudiesClient() {
               ))}
               <div className="flex items-center bg-neutral-900 rounded-full p-1">
                 <button
-                  aria-label="列表视图"
+                  aria-label="List view"
                   onClick={() => setView("list")}
                   className={`p-1.5 rounded-full ${view === "list" ? "bg-neutral-700 text-white" : "text-neutral-500"}`}
                 >
                   <List size={14} />
                 </button>
                 <button
-                  aria-label="网格视图"
+                  aria-label="Grid view"
                   onClick={() => setView("grid")}
                   className={`p-1.5 rounded-full ${view === "grid" ? "bg-neutral-700 text-white" : "text-neutral-500"}`}
                 >
@@ -110,23 +186,21 @@ export function StudiesClient() {
           </div>
 
           <p className="text-xs text-neutral-400">
-            共 <span className="text-white">{filtered.length}</span> 个项目
+            {t.totalPrefix}{" "}
+            <span className="text-white">{filtered.length}</span>{" "}
+            {t.totalSuffix}
           </p>
 
           {filtered.length === 0 ? (
             <Card>
               <EmptyState
-                title="没有匹配项目"
-                description={
-                  studies.length
-                    ? "请修改搜索或筛选条件。"
-                    : "创建第一个消费品研究项目。"
-                }
+                title={t.emptyMatch}
+                description={studies.length ? t.emptyMatchDesc : t.emptyFirstDesc}
               />
               {!studies.length && (
                 <div className="text-center">
-                  <Link href="/studies/new" className="btn-cmai-primary mt-3">
-                    新建项目
+                  <Link href="/studies/new" className="btn-research-primary mt-3">
+                    {t.newStudy}
                   </Link>
                 </div>
               )}
@@ -134,7 +208,7 @@ export function StudiesClient() {
           ) : view === "list" ? (
             <div className="space-y-3">
               {filtered.map(study => (
-                <StudyListRow key={study.id} study={study} />
+                <StudyListRow key={study.id} study={study} locale={locale} />
               ))}
             </div>
           ) : (
@@ -156,9 +230,16 @@ function studyHref(study: StudyListItem) {
     : `/studies/view?id=${encodeURIComponent(study.id)}`;
 }
 
-function StudyListRow({ study }: { study: StudyListItem }) {
+function StudyListRow({
+  study,
+  locale,
+}: {
+  study: StudyListItem;
+  locale: Locale;
+}) {
   const meta =
     STUDY_TYPE_META[study.study_type as keyof typeof STUDY_TYPE_META];
+  const locType = STUDY_TYPE_I18N[study.study_type]?.[locale];
   return (
     <Link href={studyHref(study)}>
       <Card hover className="!p-4">
@@ -170,7 +251,9 @@ function StudyListRow({ study }: { study: StudyListItem }) {
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <StatusBadge status={study.status as Parameters<typeof StatusBadge>[0]["status"]} />
               <PlanBadge plan={study.plan_code as Parameters<typeof PlanBadge>[0]["plan"]} />
-              <span className="text-xs text-neutral-500">{meta?.label}</span>
+              <span className="text-xs text-neutral-500">
+                {locType?.label || meta?.label}
+              </span>
             </div>
             <p className="text-xs font-medium text-white truncate">{study.name}</p>
           </div>

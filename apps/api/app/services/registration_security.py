@@ -226,7 +226,7 @@ async def _send_verification_email(email: str, code: str) -> None:
     payload = {
         "from": os.environ["VERIFICATION_FROM_EMAIL"],
         "to": [email],
-        "subject": "Chiang Mai AI Center 邮箱验证码",
+        "subject": "Thailand Market Twin Lab 邮箱验证码",
         "text": (
             f"您的注册验证码是：{code}\n\n"
             "验证码 10 分钟内有效。如果不是您本人操作，请忽略此邮件。"
@@ -234,7 +234,7 @@ async def _send_verification_email(email: str, code: str) -> None:
         "html": (
             "<div style=\"font-family:Arial,sans-serif;color:#171717;"
             "max-width:520px;margin:auto;padding:28px\">"
-            "<h2 style=\"margin:0 0 16px\">Chiang Mai AI Center</h2>"
+            "<h2 style=\"margin:0 0 16px\">Thailand Market Twin Lab</h2>"
             "<p>您的注册验证码：</p>"
             f"<div style=\"font-size:32px;font-weight:700;letter-spacing:8px;"
             f"padding:18px 0\">{code}</div>"

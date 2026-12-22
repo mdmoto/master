@@ -5,12 +5,12 @@ import {
   ArrowRight,
   BarChart3,
   Check,
+  Cpu,
   Database,
-  KeyRound,
   ShieldCheck,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
-import { STUDY_TYPE_META } from "@/lib/product-catalog";
+import { PLAN_META, STUDY_TYPE_META } from "@/lib/product-catalog";
 import {
   LanguageSwitcher,
   Locale,
@@ -24,6 +24,7 @@ const HOME_COPY: Record<
   {
     navMethod: string;
     navDemo: string;
+    navWorkspace: string;
     navStart: string;
     eyebrow: string;
     heroTitle1: string;
@@ -43,7 +44,6 @@ const HOME_COPY: Record<
     scalesEyebrow: string;
     scalesTitle: string;
     scalesDesc: string;
-    scaleBadge: string;
     roundsLabel: Record<string, string>;
     boundaryTitle: string;
     boundaryDesc: string;
@@ -55,207 +55,207 @@ const HOME_COPY: Record<
 > = {
   en: {
     navMethod: "Methodology",
-    navDemo: "Baseline Demo",
-    navStart: "Start Simulation",
-    eyebrow: "Master's Thesis Research Prototype · Thailand Only (NSO)",
+    navDemo: "Baseline Study",
+    navWorkspace: "Workspace",
+    navStart: "New Experiment",
+    eyebrow: "Master's Thesis Research Prototype · Thailand NSO (77 Provinces)",
     heroTitle1: "Thailand Digital Market Twin &",
     heroTitle2: "Discrete-Choice Simulation",
     heroDesc:
-      "An academic research prototype calibrated with Thailand National Statistical Office (NSO) 77-province macro data. Synthesizes 300,000 consumer agents with Multinomial Logit (MNL), Monte Carlo interval estimation, and researcher-supplied Gemini API Key (BYOK) inference—with zero login or commercial billing.",
-    ctaDemo: "View Thailand Baseline Demo",
-    ctaStart: "Launch Simulation (BYOK)",
-    ctaMethod: "Read Methodology",
+      "A macro-calibrated synthetic population and Multinomial Logit (MNL) simulation framework grounded in National Statistical Office (NSO) of Thailand 77-province demographic and household income distributions, paired with prior-predictive Monte Carlo estimation and bounded LLM weak-signal extraction.",
+    ctaDemo: "Inspect Baseline Case Study",
+    ctaStart: "Design New Experiment",
+    ctaMethod: "Methodology & Lineage",
     bullets: [
-      "Thailand 77-province NSO macro calibration",
-      "Direct open access — no login or registration required",
-      "Non-commercial academic prototype (zero billing)",
-      "Mandatory BYOK: Bring Your Own Gemini API Key",
+      "Thailand NSO 77-province demographic & income margins",
+      "Multinomial Logit (MNL) utility & outside-option competition",
+      "Prior-predictive Monte Carlo intervals (P10–P90)",
+      "Orthogonal calibration vs. empirical validation disclosure",
     ],
     metrics: [
-      { value: "77 Provinces", label: "Full Thailand NSO demographic & income coverage" },
-      { value: "300,000", label: "Weighted synthetic consumer population base" },
-      { value: "MNL + MC", label: "Discrete-choice utility & P10–P90 intervals" },
-      { value: "Open + BYOK", label: "No account required; researcher-supplied AI API key" },
+      { value: "77 Provinces", label: "Thailand NSO ADM1 demographic & household income margins" },
+      { value: "N = 300,000", label: "Stratified synthetic consumer population base" },
+      { value: "MNL + MC", label: "Random-utility choice equations & P10–P90 intervals" },
+      { value: "Dual-Scope", label: "Explicit macro calibration vs. local transaction validation status" },
     ],
-    workflowEyebrow: "Research Pipeline",
-    workflowTitle: "Three Steps to a Reproducible Thailand Market Simulation",
+    workflowEyebrow: "Experimental Architecture",
+    workflowTitle: "Three-Stage Econometric & Weak-Signal Pipeline",
     workflow: [
       {
-        title: "1. Configure Research & Priors",
-        text: "Specify product attributes, pricing, or venue parameters; the engine aligns with Thailand NSO 77-province income tiers.",
+        title: "1. Parameterize Choice Set & Context",
+        text: "Specify product attributes, THB price tiers, competitor alternatives, or spatial coordinates aligned with Thailand NSO 77-province household income strata.",
       },
       {
-        title: "2. Supply Researcher AI API Key",
-        text: "Zero registration or fees. Researchers enter their own Gemini API Key directly in the wizard to authorize LLM weak-signal reasoning.",
+        title: "2. Bounded Qualitative Signal Extraction",
+        text: "Configure a Google Gemini API credential in the browser session to extract structured consumer drivers, barriers, and grounded public product metadata without overriding econometric identification.",
       },
       {
-        title: "3. MNL Simulation & Traceable Report",
-        text: "Generates P10–P90 prediction intervals, price elasticity curves, channel fit indices, and explicit dual-scope calibration disclosures.",
+        title: "3. MNL Utility & Monte Carlo Estimation",
+        text: "Evaluate focal, competitor, and no-purchase utilities across up to 220 Monte Carlo draws, producing demand elasticity curves, regional maps, and auditable model lineage.",
       },
     ],
-    scenariosEyebrow: "Research Scenarios",
-    scenariosTitle: "6 Thailand Market & Consumer Decision Modules",
+    scenariosEyebrow: "Experimental Domains",
+    scenariosTitle: "Six Thailand Consumer & Spatial Choice Modules",
     scenariosDesc:
-      "Covers product validation, pricing elasticity, offline venue viability, site comparison, ad creative testing, and operating scenarios.",
-    scalesEyebrow: "Sample Scales & Access",
-    scalesTitle: "Academic Open Access · BYOK AI API Gate",
+      "Structured discrete-choice specifications spanning product concept testing, price elasticity, retail/dining venue viability, multi-district site comparison, communication stimuli, and service capacity.",
+    scalesEyebrow: "Sampling Configurations",
+    scalesTitle: "Stratified Synthetic Cohort Scales",
     scalesDesc:
-      "All commercial subscriptions and paywalls have been removed. Select any cohort scale below and enter your own Gemini API Key to run experiments.",
-    scaleBadge: "Academic Free (BYOK)",
+      "Select the synthetic sample size and Monte Carlo draw depth appropriate for exploratory pilot checks, elasticity curve estimation, or full 77-province thesis experiments.",
     roundsLabel: {
-      PREVIEW: "40 MC Rounds",
-      STANDARD: "80 MC Rounds",
-      BASIC_DECISION: "140 MC Rounds",
-      PROFESSIONAL: "220 MC Rounds",
+      PREVIEW: "N = 100 · 40 MC Draws",
+      STANDARD: "N = 5,000 · 80 MC Draws",
+      BASIC_DECISION: "N = 20,000 · 140 MC Draws",
+      PROFESSIONAL: "N = 300,000 · 220 MC Draws",
     },
-    boundaryTitle: "Methodological Boundaries & Empirical Disclosure",
+    boundaryTitle: "Methodological Boundaries & Empirical Honesty",
     boundaryDesc:
-      "The system explicitly separates official macro demographic calibration from localized expert choice priors to prevent over-claiming.",
+      "Every generated report separates official macro-statistical calibration from localized behavioral priors so simulated prior predictions are never conflated with realized transaction microdata.",
     boundaryItems: [
-      "Demographics & Income: Calibrated to Thailand NSO 77-province public macro aggregates",
-      "Discrete-Choice Modeling: Evaluates focal option, competitors, and outside option via MNL",
-      "Bounded LLM Signals: AI provides structured weak signals only, never replacing econometric math",
-      "Reproducible Lineage: Every output includes study_id, model version, and validation scope",
+      "Macro Demographics & Income: Calibrated to public Thailand NSO 77-province releases",
+      "Econometric Core: Choice shares derive from MNL utility over focal, competitor, and outside options",
+      "Strict LLM Isolation: Qualitative LLM signals remain bounded weak covariates (zero weight if omitted)",
+      "Reproducible Provenance: Full dataset SHA-256 hashes, run IDs, and dual-scope disclosures",
     ],
     footerMethod: "Methodology",
-    footerDemo: "Baseline Demo",
-    footerStart: "Start Experiment",
+    footerDemo: "Baseline Study",
+    footerStart: "Workspace",
   },
   th: {
     navMethod: "ระเบียบวิธีวิจัย",
-    navDemo: "ตัวอย่างรายงาน",
-    navStart: "เริ่มการจำลอง",
-    eyebrow: "ต้นแบบงานวิจัยระดับปริญญาโท · เฉพาะประเทศไทย (ข้อมูล NSO)",
+    navDemo: "กรณีศึกษาอ้างอิง",
+    navWorkspace: "พื้นที่ทดลอง",
+    navStart: "สร้างการทดลอง",
+    eyebrow: "ต้นแบบงานวิจัยระดับปริญญาโท · ข้อมูลสถิติมหภาคประเทศไทย (NSO 77 จังหวัด)",
     heroTitle1: "ระบบฝาแฝดตลาดดิจิทัลไทยและ",
     heroTitle2: "แบบจำลองการเลือกเชิงไม่ต่อเนื่อง (MNL)",
     heroDesc:
-      "ต้นแบบระบบวิจัยทางวิชาการที่ปรับเทียบด้วยข้อมูลมหภาค 77 จังหวัดจากสำนักงานสถิติแห่งชาติ (NSO) จำลองผู้บริโภคสังเคราะห์ 300,000 รายด้วยแบบจำลอง Multinomial Logit (MNL) การสุ่มแบบ Monte Carlo และการใช้ Gemini API Key ของผู้วิจัยเอง (BYOK) โดยไม่ต้องลงทะเบียนหรือชำระค่าบริการ",
-    ctaDemo: "ดูรายงานตัวอย่างกรณีศึกษาไทย",
-    ctaStart: "เริ่มการทดลองจำลอง (ใช้ API Key)",
-    ctaMethod: "อ่านระเบียบวิธีวิจัย",
+      "กรอบการจำลองประชากรผู้บริโภคสังเคราะห์และสมการเศรษฐมิติ Multinomial Logit (MNL) ที่ปรับเทียบกับโครงสร้างประชากรและรายได้ครัวเรือนทั้ง 77 จังหวัดจากสำนักงานสถิติแห่งชาติ (NSO) ร่วมกับการจำลองความไม่แน่นอนแบบ Monte Carlo และการสกัดสัญญาณเชิงคุณภาพอย่างมีขอบเขต",
+    ctaDemo: "ดูรายงานกรณีศึกษาอ้างอิง",
+    ctaStart: "ออกแบบการทดลองใหม่",
+    ctaMethod: "ระเบียบวิธีวิจัยและแหล่งข้อมูล",
     bullets: [
-      "ปรับเทียบข้อมูลประชากรและรายได้ทั้ง 77 จังหวัดจาก NSO ไทย",
-      "เข้าใช้งานได้ทันที — ไม่ต้องสมัครสมาชิกหรือเข้าสู่ระบบ",
-      "ระบบวิจัยเพื่อการศึกษา ไม่มีระบบคิดค่าบริการหรือเติมเครดิต",
-      "บังคับกรอก Gemini API Key ของผู้วิจัยเองก่อนประมวลผล",
+      "ปรับเทียบโครงสร้างประชากรและรายได้ครัวเรือน 77 จังหวัดจาก NSO ไทย",
+      "สมการอรรถประโยชน์ Multinomial Logit (MNL) พร้อมทางเลือกไม่ซื้อ",
+      "การประมาณค่าช่วงความไม่แน่นอน P10–P90 ด้วยวิธี Monte Carlo",
+      "เปิดเผยขอบเขตการปรับเทียบและการตรวจสอบความตรงเชิงประจักษ์แยกสองมิติ",
     ],
     metrics: [
-      { value: "77 จังหวัด", label: "ครอบคลุมโครงสร้างประชากรและรายได้ตามข้อมูล NSO ไทย" },
-      { value: "300,000", label: "ฐานประชากรผู้บริโภคจำลองเชิงสถิติ" },
-      { value: "MNL + MC", label: "แบบจำลองอรรถประโยชน์และช่วงความเชื่อมั่น P10–P90" },
-      { value: "Open + BYOK", label: "ใช้งานได้ทันที เพียงกรอก AI API Key ของตนเอง" },
+      { value: "77 จังหวัด", label: "ข้อมูลมหภาคระดับจังหวัดจากสำนักงานสถิติแห่งชาติ (NSO)" },
+      { value: "N = 300,000", label: "ฐานประชากรผู้บริโภคสังเคราะห์แบบแบ่งชั้นภูมิ" },
+      { value: "MNL + MC", label: "แบบจำลองอรรถประโยชน์และการสุ่มความไม่แน่นอน P10–P90" },
+      { value: "Dual-Scope", label: "แยกสถานะการปรับเทียบข้อมูลมหภาคออกจากข้อมูลธุรกรรมจริง" },
     ],
-    workflowEyebrow: "ขั้นตอนการวิจัย",
-    workflowTitle: "3 ขั้นตอนสู่การจำลองตลาดไทยที่ตรวจสอบย้อนกลับได้",
+    workflowEyebrow: "สถาปัตยกรรมการทดลอง",
+    workflowTitle: "กระบวนการประมวลผลเชิงเศรษฐมิติและสัญญาณเชิงคุณภาพ 3 ขั้นตอน",
     workflow: [
       {
-        title: "1. กำหนดตัวแปรและสมมติฐาน",
-        text: "ระบุข้อมูลสินค้า ราคา หรือทำเลเป้าหมาย ระบบจะเชื่อมโยงกับระดับรายได้ครัวเรือนทั้ง 77 จังหวัดในประเทศไทย",
+        title: "1. กำหนดชุดทางเลือกและตัวแปรบริบท",
+        text: "ระบุคุณลักษณะสินค้า ระดับราคา (บาท) คู่แข่งในตลาด หรือพิกัดพื้นที่เป้าหมาย เพื่อเชื่อมโยงกับชั้นรายได้ครัวเรือน 77 จังหวัดของไทย",
       },
       {
-        title: "2. ระบุ Gemini API Key ของผู้วิจัย",
-        text: "ไม่ต้องลงทะเบียนหรือจ่ายเงิน ผู้วิจัยเพียงกรอก Gemini API Key ส่วนตัวเพื่อใช้ประมวลผลสัญญาณเชิงคุณภาพ",
+        title: "2. สกัดสัญญาณเชิงคุณภาพด้วยโมเดลภาษา",
+        text: "กำหนดคีย์เชื่อมต่อ Google Gemini API ในเซสชันของเบราว์เซอร์เพื่อสกัดปัจจัยจูงใจ อุปสรรค และข้อมูลสินค้าสาธารณะ โดยไม่เข้าแทนที่สมการเศรษฐมิติหลัก",
       },
       {
-        title: "3. ประมวลผล MNL และออกรายงาน",
-        text: "คำนวณช่วงคาดการณ์ P10–P90 เส้นความยืดหยุ่นต่อราคา ความเหมาะสมของช่องทาง และระบุขอบเขตการตรวจสอบอย่างโปร่งใส",
+        title: "3. คำนวณอรรถประโยชน์ MNL และ Monte Carlo",
+        text: "ประเมินความน่าจะเป็นในการเลือกซื้อ เส้นความยืดหยุ่นต่อราคา การกระจายตัวรายภูมิภาค และรายงานแหล่งที่มาของข้อมูลที่ตรวจสอบย้อนกลับได้",
       },
     ],
     scenariosEyebrow: "ขอบเขตการทดลอง",
-    scenariosTitle: "6 โมดูลการตัดสินใจทางการตลาดสำหรับประเทศไทย",
+    scenariosTitle: "6 โมดูลแบบจำลองการตัดสินใจของผู้บริโภคและพื้นที่ในประเทศไทย",
     scenariosDesc:
-      "ครอบคลุมการทดสอบสินค้าใหม่ ความยืดหยุ่นราคา ศักยภาพหน้าร้าน การเปรียบเทียบทำเล สื่อโฆษณา และแบบจำลองการดำเนินงาน",
-    scalesEyebrow: "ขนาดกลุ่มตัวอย่างและการเข้าถึง",
-    scalesTitle: "เปิดใช้งานเพื่อการศึกษา · กรอก AI API Key ก่อนรัน (BYOK)",
+      "รองรับการทดสอบแนวคิดสินค้า ความยืดหยุ่นราคาและค่า WTP ศักยภาพหน้าร้าน การเปรียบเทียบทำเลหลายย่าน การทดสอบสื่อการสื่อสาร และความจุการให้บริการ",
+    scalesEyebrow: "การตั้งค่าขนาดกลุ่มตัวอย่าง",
+    scalesTitle: "ระดับขนาดประชากรสังเคราะห์แบบแบ่งชั้นภูมิ",
     scalesDesc:
-      "ตัดระบบค่าบริการเชิงพาณิชย์ออกทั้งหมด ผู้วิจัยสามารถเลือกขนาดกลุ่มตัวอย่างและกรอก Gemini API Key เพื่อเริ่มการทดลองได้ทันที",
-    scaleBadge: "ฟรีเพื่อการศึกษา (BYOK)",
+      "เลือกระดับจำนวนประชากรสังเคราะห์และจำนวนรอบการสุ่ม Monte Carlo ให้เหมาะสมกับการตรวจสอบเบื้องต้น การวิเคราะห์ความยืดหยุ่น หรือการทดลองเต็มรูปแบบสำหรับวิทยานิพนธ์",
     roundsLabel: {
-      PREVIEW: "40 รอบ Monte Carlo",
-      STANDARD: "80 รอบ Monte Carlo",
-      BASIC_DECISION: "140 รอบ Monte Carlo",
-      PROFESSIONAL: "220 รอบ Monte Carlo",
+      PREVIEW: "N = 100 · 40 รอบ MC",
+      STANDARD: "N = 5,000 · 80 รอบ MC",
+      BASIC_DECISION: "N = 20,000 · 140 รอบ MC",
+      PROFESSIONAL: "N = 300,000 · 220 รอบ MC",
     },
-    boundaryTitle: "ขอบเขตระเบียบวิธีวิจัยและความโปร่งใสเชิงประจักษ์",
+    boundaryTitle: "ขอบเขตระเบียบวิธีวิจัยและความโปร่งใสทางวิชาการ",
     boundaryDesc:
-      "ระบบแยกแยะอย่างชัดเจนระหว่างการปรับเทียบข้อมูลสถิติมหภาคระดับชาติ กับค่าพารามิเตอร์ตั้งต้นของผู้เชี่ยวชาญ เพื่อความซื่อสัตย์ทางวิชาการ",
+      "รายงานทุกฉบับแยกแยะอย่างเคร่งครัดระหว่างข้อมูลประชากรมหภาคจากสถิติทางการ กับพารามิเตอร์พฤติกรรมตั้งต้น เพื่อป้องกันการกล่าวอ้างเกินขอบเขตข้อมูลเชิงประจักษ์",
     boundaryItems: [
-      "ประชากรและรายได้: ปรับเทียบจากข้อมูลสถิติสาธารณะ 77 จังหวัดของ NSO ประเทศไทย",
-      "แบบจำลอง MNL: จำลองการเลือกซื้อสินค้าเปรียบเทียบกับคู่แข่งและทางเลือกที่จะไม่ซื้อ",
-      "การจำกัดบทบาท LLM: AI ทำหน้าที่สร้างสัญญาณเชิงคุณภาพที่มีขอบเขต ไม่แทนที่การคำนวณทางคณิตศาสตร์",
-      "ตรวจสอบย้อนกลับได้: ทุกรายงานระบุ study_id เวอร์ชันแบบจำลอง และขอบเขตการรับรองผล",
+      "ประชากรและรายได้: ปรับเทียบกับข้อมูลสถิติสาธารณะ 77 จังหวัดของ NSO ประเทศไทย",
+      "แกนหลักเชิงปริมาณ: คำนวณสัดส่วนการเลือกซื้อด้วยสมการ MNL ระหว่างสินค้าเป้าหมาย คู่แข่ง และทางเลือกไม่ซื้อ",
+      "การจำกัดบทบาท LLM: สัญญาณจาก AI เป็นเพียงตัวแปรเสริมที่มีขอบเขตชัดเจน (มีน้ำหนักเป็นศูนย์หากไม่เปิดใช้งาน)",
+      "ความสามารถในการทำซ้ำ: บันทึกรหัสการรัน ค่าแฮช SHA-256 ของชุดข้อมูล และสถานะการตรวจสอบครบถ้วน",
     ],
     footerMethod: "ระเบียบวิธีวิจัย",
-    footerDemo: "ตัวอย่างรายงาน",
-    footerStart: "เริ่มการทดลอง",
+    footerDemo: "กรณีศึกษาอ้างอิง",
+    footerStart: "พื้นที่ทดลอง",
   },
   zh: {
-    navMethod: "方法论与数据口径",
-    navDemo: "基线案例演示",
-    navStart: "启动仿真实验",
-    eyebrow: "Master's Thesis Research Prototype · 仅限泰国 (NSO)",
+    navMethod: "模型方法论",
+    navDemo: "基线对照案例",
+    navWorkspace: "实验工作区",
+    navStart: "新建仿真实验",
+    eyebrow: "Master's Thesis Research Prototype · 泰国国家统计局（NSO）77 府宏观校准",
     heroTitle1: "泰国数字市场孪生与",
     heroTitle2: "离散选择仿真研究系统",
     heroDesc:
-      "硕士学位入学课题及毕业答辩研究原型。基于泰国国家统计局（NSO）77 府官方宏观人口与收入分位数据，构建 30 万合成消费人群，结合多项式离散选择模型（MNL）、蒙特卡洛区间估计与研究者自备 Gemini API Key（BYOK）推理，无需登录注册即可直接使用。",
-    ctaDemo: "查看泰国基线实验报告",
-    ctaStart: "立即开始实验（免登录）",
-    ctaMethod: "阅读模型方法论",
+      "面向泰国消费市场研究的合成人口与多项式离散选择（Multinomial Logit, MNL）实验系统。基于泰国国家统计局（NSO）全泰 77 府公开人口与家庭收入分布构建 30 万分层合成样本，结合蒙特卡洛先验预测区间与受限大语言模型弱信号提取。",
+    ctaDemo: "查看基线对照实验报告",
+    ctaStart: "配置新仿真实验",
+    ctaMethod: "阅读方法论与数据口径",
     bullets: [
-      "仅面向泰国 77 府（NSO 官方宏观校准）",
-      "免登录注册，直接进入使用",
-      "非盈利学术原型（无任何商业收费或充值体系）",
-      "强制 BYOK：需自备 Gemini API Key 运行仿真",
+      "泰国国家统计局（NSO）77 府人口与家庭收入分布校准",
+      "包含焦点方案、竞品集与外部不购买项的 MNL 效用模型",
+      "先验预测蒙特卡洛不确定性区间估计（P10–P90）",
+      "校准范围（Calibration）与实证验证（Validation）正交双层披露",
     ],
     metrics: [
-      { value: "77 府", label: "泰国全境 NSO 人口结构与收入分位覆盖" },
-      { value: "300,000", label: "合成数字孪生体基准人口池" },
-      { value: "MNL + MC", label: "多项式 Logit 效用模型与 P10–P90 区间估计" },
-      { value: "免登录 + BYOK", label: "直接开放使用，强制自备 AI API Key 准入" },
+      { value: "77 府", label: "泰国 NSO 省级人口结构与家庭收支宏观覆盖" },
+      { value: "N = 300,000", label: "分层加权合成消费者基准人口库" },
+      { value: "MNL + MC", label: "随机效用离散选择方程与 P10–P90 预测区间" },
+      { value: "Dual-Scope", label: "宏观人口校准与局部行为先验状态严格分离披露" },
     ],
-    workflowEyebrow: "实验流程",
-    workflowTitle: "三步完成可追溯的泰国市场仿真实验",
+    workflowEyebrow: "实验计算架构",
+    workflowTitle: "计量离散选择与受限弱信号三阶段流水线",
     workflow: [
       {
-        title: "1. 录入研究设计与先验假设",
-        text: "输入泰国目标产品或线下业态参数，系统自动匹配泰国国家统计局（NSO）77 府人口与家庭收入分层分布。",
+        title: "1. 设定选择集与研究变量",
+        text: "定义焦点产品属性、泰铢价格梯度、对标竞品或地理商圈坐标，引擎自动对齐泰国 NSO 77 府家庭收入分位结构。",
       },
       {
-        title: "2. 校验研究者 AI API Key（BYOK）",
-        text: "无需登录注册与付费；运行推理前须由研究者自行填入 Gemini API Key，确保算力透明隔离。",
+        title: "2. 受限定性弱信号提取",
+        text: "在浏览器实验会话中配置 Google Gemini API 密钥，用于提取结构化购买驱动力、阻力及公开商品页面元数据，绝不越界替代底层效用方程。",
       },
       {
-        title: "3. 离散选择推演与结构化报告",
-        text: "基于 MNL 效用模型与蒙特卡洛抽样计算 P10–P90 预测区间、价格弹性曲线与可追溯仿真血缘。",
+        title: "3. MNL 效用求解与蒙特卡洛抽样",
+        text: "在最高 220 轮蒙特卡洛参数扰动下计算选择概率、价格响应弹性曲线、区域分布图及可复现数据血缘报告。",
       },
     ],
-    scenariosEyebrow: "课题场景",
-    scenariosTitle: "6 类泰国消费与商业实验场景",
+    scenariosEyebrow: "实验模块",
+    scenariosTitle: "6 类泰国消费者选择与空间评估模块",
     scenariosDesc:
-      "覆盖新品验证、定价弹性、线下门店、商圈选址、广告素材测试与经营情景推演。",
-    scalesEyebrow: "实验算力规模与准入说明",
-    scalesTitle: "学术免费开放 · 自备 AI API Key（BYOK）准入机制",
+      "涵盖产品概念验证、定价与边际支付意愿（WTP）、线下业态评估、多商圈步行等时圈比较、传播刺激测试及服务容量仿真。",
+    scalesEyebrow: "抽样规模配置",
+    scalesTitle: "多级分层合成样本组规格",
     scalesDesc:
-      "本项目已移除全部商业计费与登录门槛。研究者可在下方 4 种样本规模中自由切换，仅需在提交实验前填入有效的 Gemini API Key 即可启动推演。",
-    scaleBadge: "学术免费 (BYOK)",
+      "支持从快速变量结构校验（N = 100）到全泰 77 府加权宏观孪生推演（N = 300,000）的 4 种实验抽样深度。",
     roundsLabel: {
-      PREVIEW: "40 轮蒙特卡洛",
-      STANDARD: "80 轮蒙特卡洛",
-      BASIC_DECISION: "140 轮蒙特卡洛",
-      PROFESSIONAL: "220 轮蒙特卡洛",
+      PREVIEW: "N = 100 · 40 轮蒙特卡洛",
+      STANDARD: "N = 5,000 · 80 轮蒙特卡洛",
+      BASIC_DECISION: "N = 20,000 · 140 轮蒙特卡洛",
+      PROFESSIONAL: "N = 300,000 · 220 轮蒙特卡洛",
     },
-    boundaryTitle: "方法论边界与实证声明",
+    boundaryTitle: "方法论边界与学术实证规范",
     boundaryDesc:
-      "系统严格区分官方宏观人口校准与局部专家先验假设，防止将未拟合的先验系数误作真实交易流水结论。",
+      "系统在每份输出报告中严格区分官方宏观统计校准维度与尚未经私有交易流水拟合的专家先验系数，杜绝过度实证宣称。",
     boundaryItems: [
-      "人口与收入：同步泰国国家统计局（NSO）77 府公开宏观与收入分位统计",
-      "离散选择建模：对焦点方案、竞品与不购买选项进行 MNL 效用博弈计算",
-      "LLM 弱信号隔离：大语言模型仅提供受限结构化弱信号，不直接替代数值估计",
-      "可复现血缘：每份报告均附带 study_id、版本快照与校准/验证双层范围声明",
+      "宏观人口与收入：对齐泰国国家统计局（NSO）77 府公开人口与家庭收入分位统计",
+      "计量经济学核心：转化概率由焦点方案、竞品与不购买项的 MNL 效用方程解析导出",
+      "LLM 信号严格受限：大语言模型仅输出结构化弱协变量（未启用时定量权重严格为 0）",
+      "完整可复现血缘：记录数据源 SHA-256 摘要、模型版本快照与双层范围声明",
     ],
     footerMethod: "方法论",
-    footerDemo: "基线演示",
-    footerStart: "启动实验",
+    footerDemo: "基线案例",
+    footerStart: "实验工作区",
   },
 };
 
@@ -272,15 +272,18 @@ export default function HomePage() {
           </Link>
           <nav className="flex items-center gap-2 sm:gap-3">
             <LanguageSwitcher />
-            <Link href="/methodology" className="hidden md:inline-flex btn-cmai-ghost">
+            <Link href="/methodology" className="hidden md:inline-flex btn-research-ghost">
               {t.navMethod}
             </Link>
-            <Link href="/demo/pet-water" className="hidden sm:inline-flex btn-cmai-secondary">
+            <Link href="/dashboard" className="hidden lg:inline-flex btn-research-ghost">
+              {t.navWorkspace}
+            </Link>
+            <Link href="/demo/pet-water" className="hidden sm:inline-flex btn-research-secondary">
               {t.navDemo}
             </Link>
             <Link
               href="/studies/new?type=PRODUCT_VALIDATION"
-              className="btn-cmai-primary"
+              className="btn-research-primary"
             >
               {t.navStart}
             </Link>
@@ -300,13 +303,13 @@ export default function HomePage() {
                 {t.heroDesc}
               </p>
               <div className="flex flex-wrap gap-3 mt-8">
-                <Link href="/studies/new?type=PRODUCT_VALIDATION" className="btn-cmai-primary">
+                <Link href="/studies/new?type=PRODUCT_VALIDATION" className="btn-research-primary">
                   {t.ctaStart} <ArrowRight size={14} />
                 </Link>
-                <Link href="/demo/pet-water" className="btn-cmai-secondary">
+                <Link href="/demo/pet-water" className="btn-research-secondary">
                   {t.ctaDemo}
                 </Link>
-                <Link href="/methodology" className="btn-cmai-ghost">
+                <Link href="/methodology" className="btn-research-ghost">
                   {t.ctaMethod}
                 </Link>
               </div>
@@ -336,8 +339,8 @@ export default function HomePage() {
               </h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {[Database, KeyRound, BarChart3].map((Icon, index) => (
-                <div key={t.workflow[index].title} className="cmai-card p-6">
+              {[Database, Cpu, BarChart3].map((Icon, index) => (
+                <div key={t.workflow[index].title} className="surface-card p-6">
                   <div className="flex items-center justify-between">
                     <Icon size={20} className="text-neutral-300" />
                     <span className="text-xs font-mono text-neutral-600">
@@ -372,7 +375,7 @@ export default function HomePage() {
                   <Link
                     key={key}
                     href={`/studies/new?type=${key}`}
-                    className="cmai-card p-5 group"
+                    className="surface-card p-5 group"
                   >
                     <div className="flex items-start justify-between">
                       <span className="text-2xl">{item.icon}</span>
@@ -405,14 +408,15 @@ export default function HomePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 {(["PREVIEW", "STANDARD", "BASIC_DECISION", "PROFESSIONAL"] as const).map(code => {
                   const loc = PLAN_I18N[code][locale];
+                  const meta = PLAN_META[code];
                   return (
-                    <div key={code} className="cmai-card p-6">
-                      <span className="eyebrow">{code}</span>
+                    <div key={code} className="surface-card p-6">
+                      <span className="eyebrow">{meta.scenarios} {locale === "en" ? "Scenarios" : locale === "th" ? "ทางเลือกจำลอง" : "组对照情景"}</span>
                       <div className="text-lg font-semibold text-white mt-3">
                         {loc.label}
                       </div>
                       <p className="text-xs font-mono text-blue-300 mt-1">
-                        {t.roundsLabel[code]} · {t.scaleBadge}
+                        {t.roundsLabel[code]}
                       </p>
                       <p className="text-xs text-neutral-400 leading-relaxed mt-4">
                         {loc.desc}
@@ -425,7 +429,7 @@ export default function HomePage() {
           </section>
 
           <section className="max-w-7xl mx-auto px-5 sm:px-8 py-20">
-            <div className="cmai-card p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-10">
+            <div className="surface-card p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-10">
               <div>
                 <ShieldCheck size={24} className="text-neutral-300" />
                 <h2 className="text-2xl font-semibold text-white mt-5">
@@ -461,7 +465,7 @@ export default function HomePage() {
             <div className="flex gap-4">
               <Link href="/methodology">{t.footerMethod}</Link>
               <Link href="/demo/pet-water">{t.footerDemo}</Link>
-              <Link href="/studies/new">{t.footerStart}</Link>
+              <Link href="/dashboard">{t.footerStart}</Link>
             </div>
           </div>
         </footer>

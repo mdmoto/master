@@ -1,6 +1,6 @@
 {
-  "siteOrigin": "https://ai.lazzor.com",
-  "apiOrigin": "https://ai.lazzor.com/api",
-  "apiGateway": "cloudflare-worker",
-  "cloudflarePagesProject": "ai"
+  "siteOrigin": "https://thailand-market-twin-academic.pages.dev",
+  "apiOrigin": "http://127.0.0.1:8080",
+  "apiGateway": "fastapi-research",
+  "cloudflarePagesProject": "thailand-market-twin-academic"
 }

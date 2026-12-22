@@ -17,75 +17,75 @@ const METHOD_COPY: Record<
     sections: [
       {
         title: "1. Research Objective (Master's Thesis Prototype)",
-        body: "Provides a reproducible decision-simulation sandbox for Thailand consumer markets. By digitizing demographic strata, household income distributions, and competitive choice sets, researchers can evaluate product-market fit, pricing elasticity, and site viability prior to capital commitment.",
+        body: "Provides a reproducible discrete-choice simulation framework for Thailand consumer markets. By combining official macro-demographic margins, household income distributions, and structured competitive choice sets, researchers can evaluate product concepts, price elasticity, and spatial venue viability.",
       },
       {
         title: "2. 300,000 Synthetic Consumer Population (Thailand NSO)",
-        body: "Grounded in Thailand National Statistical Office (NSO) public macro aggregates across all 77 provinces, the population model synthesizes 300,000 representative agents characterized by age, income tier (LOW to LUXURY), regional expenditure multipliers, and behavioral traits.",
+        body: "Grounded in public macro aggregates released by the National Statistical Office (NSO) of Thailand across all 77 provinces, the population generator synthesizes 300,000 representative agents characterized by age, household income tier (LOW to LUXURY), regional expenditure multipliers, and category eligibility priors.",
       },
       {
-        title: "3. Multinomial Logit (MNL) Discrete-Choice Model",
-        body: "Unlike pure text generation from LLMs, conversion probabilities are computed via an econometric Multinomial Logit choice model over focal product, named competitors, and an explicit outside ('no-purchase') option, paired with Monte Carlo uncertainty draws (P10–P90).",
+        title: "3. Multinomial Logit (MNL) & Prior-Predictive Monte Carlo",
+        body: "Rather than averaging free-text LLM completions into synthetic survey counts, choice probabilities are computed via an econometric Multinomial Logit utility model over the focal option, named competitors, and an explicit outside ('no-purchase') option, paired with Monte Carlo parameter draws (P10–P90).",
       },
       {
-        title: "4. Bounded LLM Weak Signals (BYOK)",
-        body: "Researchers supply their own Gemini API Key (Bring Your Own Key). The LLM is strictly bounded to structured qualitative barrier/driver extraction and never fabricates purchase rates or replaces the underlying MNL utility math.",
+        title: "4. Bounded Qualitative Weak-Signal Extraction",
+        body: "During interactive runs, researchers supply a Google Gemini API credential in the browser session. The LLM is strictly confined to structured qualitative driver/barrier extraction and grounded public evidence reading, never overriding the underlying MNL utility identification.",
       },
       {
-        title: "5. Dual-Scope Transparency (Calibration vs Validation)",
-        body: "Every simulation output explicitly separates macro demographic calibration (official NSO aggregates) from localized expert choice priors (unvalidated against private merchant transaction logs), ensuring rigorous academic honesty.",
+        title: "5. Orthogonal Dual-Scope Disclosure (Calibration vs. Validation)",
+        body: "Every output explicitly separates calibration_scope (official Thailand NSO macro demographics + localized expert choice priors) from validation_scope (parameters not yet fitted against private transaction microdata), maintaining strict empirical transparency.",
       },
     ],
   },
   th: {
     back: "← กลับสู่หน้าแรก",
-    title: "สถาปัตยกรรมแบบจำลอง แหล่งข้อมูล และขอบเขตความน่าเชื่อถือ",
+    title: "สถาปัตยกรรมแบบจำลอง การปรับเทียบข้อมูล และขอบเขตเชิงประจักษ์",
     sections: [
       {
         title: "1. วัตถุประสงค์ของงานวิจัย (ต้นแบบวิทยานิพนธ์ปริญญาโท)",
-        body: "พัฒนาระบบจำลองการตัดสินใจสำหรับตลาดผู้บริโภคในประเทศไทย โดยแปลงข้อมูลประชากร รายได้ครัวเรือน และโครงสร้างการแข่งขันให้เป็นแบบจำลองเชิงปริมาณ เพื่อทดสอบความเหมาะสมของสินค้า ความยืดหยุ่นต่อราคา และศักยภาพทำเลก่อนลงทุนจริง",
+        body: "พัฒนากรอบการจำลองการตัดสินใจเลือกของผู้บริโภคในประเทศไทยที่สามารถทำซ้ำและตรวจสอบย้อนกลับได้ โดยผสานโครงสร้างประชากรมหภาค การกระจายรายได้ครัวเรือน และชุดทางเลือกการแข่งขัน เพื่อวิเคราะห์แนวคิดสินค้า ความยืดหยุ่นต่อราคา และศักยภาพเชิงพื้นที่",
       },
       {
-        title: "2. ประชากรสังเคราะห์ 300,000 ราย (ข้อมูล NSO ประเทศไทย)",
-        body: "อ้างอิงจากข้อมูลสถิติมหภาคสาธารณะทั้ง 77 จังหวัดของสำนักงานสถิติแห่งชาติ (NSO) เพื่อสร้างตัวแทนผู้บริโภค 300,000 ราย ที่มีช่วงอายุ ระดับรายได้ครัวเรือน (LOW ถึง LUXURY) และตัวคูณรายจ่ายระดับภูมิภาคตามจริง",
+        title: "2. ประชากรสังเคราะห์ 300,000 ราย (ข้อมูล NSO ประเทศไทย 77 จังหวัด)",
+        body: "อ้างอิงจากข้อมูลสถิติมหภาคสาธารณะทั้ง 77 จังหวัดของสำนักงานสถิติแห่งชาติ (NSO) เพื่อสังเคราะห์ตัวแทนผู้บริโภค 300,000 ราย ที่ประกอบด้วยช่วงอายุ ระดับรายได้ครัวเรือน (LOW ถึง LUXURY) และตัวคูณรายจ่ายระดับภูมิภาค",
       },
       {
-        title: "3. แบบจำลองการเลือกเชิงไม่ต่อเนื่อง (Multinomial Logit, MNL)",
-        body: "การคำนวณอัตราการซื้อไม่ได้เกิดจากการเดาข้อความของ AI แต่คำนวณด้วยสมการเศรษฐมิติ MNL เปรียบเทียบระหว่างสินค้าเป้าหมาย คู่แข่ง และทางเลือกไม่ซื้อ ร่วมกับการสุ่มแบบ Monte Carlo เพื่อสร้างช่วงคาดการณ์ P10–P90",
+        title: "3. สมการเศรษฐมิติ Multinomial Logit (MNL) และ Monte Carlo",
+        body: "ความน่าจะเป็นในการเลือกซื้อคำนวณด้วยสมการอรรถประโยชน์ MNL เปรียบเทียบระหว่างทางเลือกเป้าหมาย คู่แข่ง และทางเลือกไม่ซื้อ (Outside Option) ร่วมกับการสุ่มความไม่แน่นอนแบบ Monte Carlo เพื่อประมาณช่วงคาดการณ์ P10–P90 โดยไม่ใช้การเฉลี่ยคำตอบข้อความจาก AI",
       },
       {
-        title: "4. การใช้ LLM อย่างมีขอบเขต (BYOK)",
-        body: "ผู้วิจัยกรอก Gemini API Key ของตนเองก่อนเริ่มการทดลอง โดยโมเดลภาษาขนาดใหญ่จะทำหน้าที่เพียงสกัดสัญญาณเชิงคุณภาพและอุปสรรคในการซื้อเท่านั้น ไม่สามารถแก้ไขหรือสร้างตัวเลขความน่าจะเป็นขึ้นมาเองได้",
+        title: "4. การสกัดสัญญาณเชิงคุณภาพอย่างมีขอบเขต",
+        body: "ในการประมวลผลเชิงโต้ตอบ ผู้วิจัยกำหนดคีย์เชื่อมต่อ Google Gemini API ในเบราว์เซอร์เพื่อใช้สกัดปัจจัยขับเคลื่อน อุปสรรคเชิงคุณภาพ และอ่านข้อมูลสินค้าสาธารณะเท่านั้น โดยไม่สามารถแก้ไขสมการอรรถประโยชน์เชิงปริมาณได้",
       },
       {
-        title: "5. ความโปร่งใสสองมิติ (Calibration vs Validation Scope)",
-        body: "รายงานผลทุกฉบับจะแยกแยะชัดเจนระหว่างส่วนที่ปรับเทียบจากสถิติระดับชาติ (NSO) กับค่าพารามิเตอร์ตั้งต้นที่ยังไม่ได้สอบเทียบกับข้อมูลธุรกรรมจริงของร้านค้า เพื่อให้เป็นไปตามมาตรฐานจริยธรรมทางวิชาการ",
+        title: "5. การเปิดเผยขอบเขตสองมิติ (Calibration vs. Validation Scope)",
+        body: "รายงานผลทุกฉบับแยกสถานะการปรับเทียบข้อมูลมหภาคจากสถิติทางการ (NSO) ออกจากพารามิเตอร์พฤติกรรมตั้งต้นที่ยังไม่ได้สอบเทียบกับข้อมูลธุรกรรมระดับจุลภาคของร้านค้า เพื่อรักษามาตรฐานความซื่อสัตย์ทางวิชาการ",
       },
     ],
   },
   zh: {
     back: "← 返回首页",
-    title: "算法架构、数据源与决策可靠度保障",
+    title: "模型架构、数据校准口径与实证边界声明",
     sections: [
       {
-        title: "1. 研究设计初衷（硕士开题原型）",
-        body: "为泰国消费市场研究提供可复现的数字化推演沙盘。通过将人口结构、家庭收入分布与竞品选择集数字化，帮助研究者在实际投入前评估产品匹配度、价格弹性与商圈选址可行性。",
+        title: "1. 研究设计目标（硕士课题原型）",
+        body: "构建面向泰国消费市场的可复现离散选择仿真实验框架。通过整合官方宏观人口分布、家庭收入分层与结构化竞品选择集，对产品概念、价格弹性及空间选址进行先验定量评估。",
       },
       {
-        title: "2. 什么是 30 万数字孪生消费者（泰国 NSO）",
-        body: "系统基于泰国国家统计局（NSO）全泰 77 府公开宏观快照与收入分层，构建 30 万具备年龄、收入层级（LOW 至 LUXURY）、区域支出乘数与行为偏好的合成消费个体。",
+        title: "2. 30 万分层合成消费人群（泰国 NSO 77 府）",
+        body: "基于泰国国家统计局（NSO）全泰 77 府公开人口、户均规模与家庭收支统计快照，合成 300,000 名具备年龄分层、收入等级（LOW 至 LUXURY）、区域支出乘数及品类资格先验的代表性个体。",
       },
       {
         title: "3. 多项式离散选择模型（MNL）与蒙特卡洛区间",
-        body: "区别于大模型的纯文本生成，系统采用计量经济学 Multinomial Logit（MNL）算法，在“焦点方案、竞品方案、放弃购买”三方博弈中计算效用与转化概率，并输出 P10–P90 先验预测区间。",
+        body: "严格区别于大语言模型的自由文本角色扮演投票，系统采用计量经济学 Multinomial Logit（MNL）随机效用框架，在焦点方案、具名竞品与不购买外部项（Outside Option）之间计算选择概率，并通过蒙特卡洛抽样输出 P10–P90 先验预测区间。",
       },
       {
-        title: "4. 受限 LLM 弱信号与 BYOK 准入",
-        body: "研究者需自备 Gemini API Key（BYOK）。大语言模型仅用于生成受限的结构化定性买点与阻力信号，绝不替代底层计量经济学计算。",
+        title: "4. 受限定性弱信号提取机制",
+        body: "交互式实验在浏览器会话中使用研究者配置的 Google Gemini API 密钥调用推理接口。大语言模型被严格限制于定性驱动/阻力归纳与公开网页元数据提取，绝不替代底层计量参数识别。",
       },
       {
-        title: "5. 校准范围与实证验证双层声明",
-        body: "每份报告均显式区分“官方 NSO 宏观人口校准”与“尚未经私有交易流水拟合的本地专家先验”，保证学术研究的严谨性与边界诚实。",
+        title: "5. 校准范围与实证验证正交双层声明",
+        body: "每份实验报告均独立输出 calibration_scope（泰国 NSO 宏观人口校准 + 本地化专家选择先验）与 validation_scope（尚未经私有微观交易流水拟合验证），确保学术表述的严谨与透明。",
       },
     ],
   },

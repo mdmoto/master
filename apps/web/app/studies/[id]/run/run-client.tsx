@@ -16,6 +16,7 @@ import {
   SimulationRunStatus,
 } from "@/lib/api-client";
 import { PLAN_META } from "@/lib/product-catalog";
+import { Locale, PLAN_I18N, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type RunStatus = "running" | "completed" | "failed";
@@ -28,45 +29,123 @@ function planMetaFor(code?: string | null) {
   return PLAN_META.PROFESSIONAL;
 }
 
-function stagesForPlan(code?: string | null) {
+function stagesForPlan(code: string | null | undefined, locale: Locale) {
   const plan = planMetaFor(code);
   const population = plan.population.toLocaleString();
+  if (locale === "en") {
+    return [
+      {
+        code: "COLLECTING_PUBLIC_EVIDENCE",
+        label: "Scanning Public Market Metadata",
+        detail: "Retrieving robots.txt-permitted product pages, public reviews, and category benchmarks in Thailand.",
+      },
+      {
+        code: "COLLECTING_PUBLIC_EVIDENCE",
+        label: "Auditing Source Provenance",
+        detail: "Computing SHA-256 content hashes and excluding login-gated, duplicate, or unverified pages.",
+      },
+      {
+        code: "GENERATING_POPULATION",
+        label: "Synthesizing Thailand NSO Cohort",
+        detail: "Sampling stratified household agents aligned with 77-province NSO income and demographic margins.",
+      },
+      {
+        code: "RUNNING_AGENTS",
+        label: "Evaluating Multi-Stage Decision Journey",
+        detail: "Simulating awareness, comprehension, comparison, trust threshold, and bounded qualitative signals.",
+      },
+      {
+        code: "RUNNING_SIMULATION",
+        label: "Executing MNL & Monte Carlo Draws",
+        detail: `Evaluating random-utility choice probabilities across ${population} synthetic consumers.`,
+      },
+      {
+        code: "RUNNING_SIMULATION",
+        label: "Computing Price Elasticity & Counterfactuals",
+        detail: "Deriving P10–P90 prior-predictive intervals, scenario comparisons, and implied WTP.",
+      },
+      {
+        code: "GENERATING_REPORT",
+        label: "Compiling Lineage & Empirical Report",
+        detail: "Recording dataset versions, calibration scope, and validation boundaries.",
+      },
+    ];
+  }
+  if (locale === "th") {
+    return [
+      {
+        code: "COLLECTING_PUBLIC_EVIDENCE",
+        label: "สืบค้นข้อมูลตลาดสาธารณะ",
+        detail: "ดึงข้อมูลสินค้าสาธารณะ รีวิว และราคาเปรียบเทียบในประเทศไทยภายใต้ข้อกำหนด robots.txt",
+      },
+      {
+        code: "COLLECTING_PUBLIC_EVIDENCE",
+        label: "ตรวจสอบแหล่งที่มาและความน่าเชื่อถือ",
+        detail: "คำนวณค่าแฮช SHA-256 และคัดกรองข้อมูลซ้ำซ้อนหรือหน้าที่ต้องเข้าสู่ระบบออก",
+      },
+      {
+        code: "GENERATING_POPULATION",
+        label: "สังเคราะห์ประชากรตามโครงสร้าง NSO ไทย",
+        detail: "สุ่มตัวแทนครัวเรือนแบบแบ่งชั้นภูมิให้สอดคล้องกับข้อมูลประชากรและรายได้ทั้ง 77 จังหวัด",
+      },
+      {
+        code: "RUNNING_AGENTS",
+        label: "จำลองลำดับขั้นการตัดสินใจของผู้บริโภค",
+        detail: "ประเมินการรับรู้ ความเข้าใจ การเปรียบเทียบ ความเชื่อมั่น และสกัดสัญญาณเชิงคุณภาพ",
+      },
+      {
+        code: "RUNNING_SIMULATION",
+        label: "คำนวณสมการ MNL และสุ่ม Monte Carlo",
+        detail: `ประมวลผลความน่าจะเป็นในการเลือกซื้อจากตัวแทนผู้บริโภคสังเคราะห์ ${population} ราย`,
+      },
+      {
+        code: "RUNNING_SIMULATION",
+        label: "วิเคราะห์ความยืดหยุ่นราคาและสถานการณ์จำลอง",
+        detail: "คำนวณช่วงคาดการณ์ P10–P90 เปรียบเทียบทางเลือก และค่าความเต็มใจจ่าย (WTP)",
+      },
+      {
+        code: "GENERATING_REPORT",
+        label: "เรียบเรียงรายงานและประวัติชุดข้อมูล",
+        detail: "บันทึกเวอร์ชันแบบจำลอง ขอบเขตการปรับเทียบ และข้อจำกัดเชิงประจักษ์",
+      },
+    ];
+  }
   return [
-  {
-    code: "COLLECTING_PUBLIC_EVIDENCE",
-    label: "扫描公开市场信息",
-    detail: "后台按目标国家执行多语种检索，读取公开评测、社媒、电商和视频资料",
-  },
-  {
-    code: "COLLECTING_PUBLIC_EVIDENCE",
-    label: "核验证据可信度",
-    detail: "自动排除登录页、验证码、重复内容和无关主页，全程不需要客户授权账号",
-  },
-  {
-    code: "GENERATING_POPULATION",
-    label: "准备 AI 模拟消费人群",
-    detail: "结合目标国家人口、地区、收入与多维消费心理参数生成 AI 人群",
-  },
-  {
-    code: "RUNNING_AGENTS",
-    label: "分析完整决策旅程",
-    detail: "模拟注意、理解、检索、比较、信任、支付摩擦和最终选择",
-  },
-  {
-    code: "RUNNING_SIMULATION",
-    label: "运行市场模拟",
-    detail: `对 ${population} 名 AI 模拟消费者执行多轮随机偏好与风险计算`,
-  },
-  {
-    code: "RUNNING_SIMULATION",
-    label: "比较方案与风险",
-    detail: "测试价格变化、市场情景和结果波动",
-  },
-  {
-    code: "GENERATING_REPORT",
-    label: "生成决策报告",
-    detail: "整理结论、依据、数据版本和使用限制",
-  },
+    {
+      code: "COLLECTING_PUBLIC_EVIDENCE",
+      label: "检索公开市场与商品元数据",
+      detail: "按 robots.txt 规范读取泰国公开商品页、公开评测与品类价格基准。",
+    },
+    {
+      code: "COLLECTING_PUBLIC_EVIDENCE",
+      label: "审计证据血缘与完整性",
+      detail: "计算页面 SHA-256 摘要，自动剔除重复索引与受限页面。",
+    },
+    {
+      code: "GENERATING_POPULATION",
+      label: "生成泰国 NSO 分层合成样本",
+      detail: "对齐泰国 77 府人口结构、家庭收入分位与区域支出乘数生成合成个体。",
+    },
+    {
+      code: "RUNNING_AGENTS",
+      label: "推演多阶段消费决策路径",
+      detail: "评估注意、理解、信息检索、竞品比较、信任门槛与受限定性弱信号。",
+    },
+    {
+      code: "RUNNING_SIMULATION",
+      label: "求解 MNL 效用与蒙特卡洛抽样",
+      detail: `对 ${population} 名合成消费者样本执行多轮参数扰动与选择概率计算。`,
+    },
+    {
+      code: "RUNNING_SIMULATION",
+      label: "计算价格弹性与反事实情景",
+      detail: "导出 P10–P90 先验预测区间、情景对照表与边际支付意愿（WTP）。",
+    },
+    {
+      code: "GENERATING_REPORT",
+      label: "编译数据血缘与实证报告",
+      detail: "汇总结论指标、模型版本快照及校准/验证双层范围声明。",
+    },
   ];
 }
 
@@ -96,6 +175,7 @@ export function RunProgressClient({
   studyId: string;
   planCode?: string | null;
 }) {
+  const { locale } = useLocale();
   const [status, setStatus] = useState<RunStatus>("running");
   const [reportId, setReportId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -108,6 +188,60 @@ export function RunProgressClient({
     () => `market-twin-run:${studyId}:${planCode || "stored-plan"}`,
     [studyId, planCode],
   );
+
+  const copy = {
+    en: {
+      failJob: "Simulation task did not complete. Please verify your parameters and Gemini API credential, then retry.",
+      failPoll: "Unable to poll simulation status from backend. Return to the Experiment Registry and try again.",
+      noJobId: "Backend accepted the request without returning a job identifier.",
+      execErr: "Simulation execution failed.",
+      doneTitle: "Simulation Completed",
+      doneMeta: (t: string, id: string) => `Elapsed ${t} · Report ID ${id}`,
+      openReport: "Inspect Report",
+      failTitle: "Simulation Interrupted",
+      retryBtn: "Re-run Experiment",
+      runningEyebrow: (lbl: string) => `Executing ${lbl}`,
+      submitting: "Dispatching simulation job to engine…",
+      elapsedMeta: (t: string, pct?: number) =>
+        `Elapsed ${t}${pct !== undefined ? ` · Progress ${pct}%` : ""}`,
+      bgSafe: "Computation runs asynchronously on the simulation server; you may return to this experiment at any time.",
+      stagesEyebrow: "Pipeline Execution Stages",
+    },
+    th: {
+      failJob: "การประมวลผลไม่สำเร็จ กรุณาตรวจสอบตัวแปรและคีย์ Gemini API แล้วลองใหม่อีกครั้ง",
+      failPoll: "ไม่สามารถอ่านสถานะจากเซิร์ฟเวอร์ประมวลผลได้ กรุณากลับไปยังทะเบียนการทดลองแล้วลองใหม่",
+      noJobId: "เซิร์ฟเวอร์รับคำขอแล้วแต่ไม่ได้ส่งรหัสงานกลับมา",
+      execErr: "การประมวลผลแบบจำลองขัดข้อง",
+      doneTitle: "การจำลองเสร็จสมบูรณ์",
+      doneMeta: (t: string, id: string) => `ใช้เวลา ${t} · รหัสรายงาน ${id}`,
+      openReport: "เปิดรายงานผล",
+      failTitle: "การประมวลผลหยุดชะงัก",
+      retryBtn: "ประมวลผลใหม่อีกครั้ง",
+      runningEyebrow: (lbl: string) => `กำลังรัน ${lbl}`,
+      submitting: "กำลังส่งงานไปยังเครื่องมือจำลอง…",
+      elapsedMeta: (t: string, pct?: number) =>
+        `เวลาที่ผ่านไป ${t}${pct !== undefined ? ` · ความคืบหน้า ${pct}%` : ""}`,
+      bgSafe: "เซิร์ฟเวอร์กำลังประมวลผลแบบอะซิงโครนัส คุณสามารถกลับมาตรวจสอบความคืบหน้าได้ตลอดเวลา",
+      stagesEyebrow: "ลำดับขั้นตอนการประมวลผล",
+    },
+    zh: {
+      failJob: "后台仿真任务未能完成，请检查实验参数及 Gemini API 密钥配置后重试。",
+      failPoll: "暂时无法读取仿真服务状态，请确认后端运行状态后重试。",
+      noJobId: "仿真服务已接收请求，但未返回任务编号。",
+      execErr: "仿真计算执行异常。",
+      doneTitle: "离散选择仿真已完成",
+      doneMeta: (t: string, id: string) => `计算耗时 ${t} · 报告编号 ${id}`,
+      openReport: "查看实验报告",
+      failTitle: "仿真计算中断",
+      retryBtn: "重新运行",
+      runningEyebrow: (lbl: string) => `正在执行 · ${lbl}`,
+      submitting: "正在向仿真引擎提交计算任务…",
+      elapsedMeta: (t: string, pct?: number) =>
+        `已运行 ${t}${pct !== undefined ? ` · 节点进度 ${pct}%` : ""}`,
+      bgSafe: "仿真计算在服务端异步执行，稍后重新进入实验详情页即可查看最新进度。",
+      stagesEyebrow: "计算流水线阶段",
+    },
+  }[locale];
 
   useEffect(() => {
     if (status !== "running") return;
@@ -146,14 +280,14 @@ export function RunProgressClient({
           return;
         }
         if (current.status === "FAILED") {
-          fail("后台任务没有完成，预留的积分或决策次数已自动退回。");
+          fail(copy.failJob);
           return;
         }
         pollTimer = window.setTimeout(() => poll(runJobId), 5000);
       } catch {
         consecutivePollErrors += 1;
         if (consecutivePollErrors >= 6) {
-          fail("暂时无法读取后台任务状态，请返回项目列表后重新进入。");
+          fail(copy.failPoll);
           return;
         }
         pollTimer = window.setTimeout(() => poll(runJobId), 8000);
@@ -202,7 +336,7 @@ export function RunProgressClient({
           return;
         }
         if (!result.run_job_id) {
-          throw new Error("后台已接收请求，但没有返回任务编号");
+          throw new Error(copy.noJobId);
         }
         window.localStorage.setItem(
           storageKey,
@@ -216,7 +350,7 @@ export function RunProgressClient({
         }
         await poll(result.run_job_id);
       } catch (error) {
-        fail(error instanceof Error ? error.message : "模拟执行失败");
+        fail(error instanceof Error ? error.message : copy.execErr);
       }
     };
 
@@ -234,9 +368,10 @@ export function RunProgressClient({
   const formatElapsed = (seconds: number) =>
     `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
   const activeRank = STAGE_RANK[serverStatus?.stage || "QUEUED"] ?? -2;
-  const displayPlanCode = serverStatus?.plan_code || planCode;
-  const displayPlan = planMetaFor(displayPlanCode);
-  const serverStages = stagesForPlan(displayPlanCode);
+  const displayPlanCode = (serverStatus?.plan_code || planCode || "PROFESSIONAL") as PlanCode;
+  const displayPlanLabel =
+    PLAN_I18N[displayPlanCode]?.[locale]?.label || planMetaFor(displayPlanCode).label;
+  const serverStages = stagesForPlan(displayPlanCode, locale);
 
   return (
     <div className="max-w-3xl mx-auto p-5 sm:p-8 space-y-8">
@@ -247,56 +382,54 @@ export function RunProgressClient({
               ✓
             </div>
             <h2 className="text-xl font-semibold text-white tracking-tight">
-              AI 市场模拟已完成
+              {copy.doneTitle}
             </h2>
             <p className="text-xs text-neutral-400 font-light">
-              后台耗时 {formatElapsed(elapsed)} · 报告编号 {reportId}
+              {copy.doneMeta(formatElapsed(elapsed), reportId)}
             </p>
             <Link
               href={`/studies/report?id=${encodeURIComponent(reportId)}`}
-              className="btn-cmai-primary inline-flex mt-2"
+              className="btn-research-primary inline-flex mt-2"
             >
-              查看报告结果 <ArrowRight size={14} />
+              {copy.openReport} <ArrowRight size={14} />
             </Link>
           </div>
         ) : status === "failed" ? (
           <div className="space-y-3">
             <AlertTriangle size={24} className="text-red-400 mx-auto" />
             <h2 className="text-xl font-semibold text-white tracking-tight">
-              模拟没有完成
+              {copy.failTitle}
             </h2>
             <p className="text-xs text-red-300/80 max-w-lg mx-auto">
               {errorMessage}
             </p>
             <button
               onClick={retry}
-              className="btn-cmai-secondary inline-flex mt-2"
+              className="btn-research-secondary inline-flex mt-2"
             >
-              <RotateCcw size={14} /> 重新运行
+              <RotateCcw size={14} /> {copy.retryBtn}
             </button>
           </div>
         ) : (
           <div className="space-y-3">
             <Loader2 size={22} className="animate-spin text-white mx-auto" />
-            <div className="eyebrow">后台{displayPlan.label}正在运行</div>
+            <div className="eyebrow">{copy.runningEyebrow(displayPlanLabel)}</div>
             <h2 className="text-xl font-semibold text-white tracking-tight">
-              {serverStatus?.stage_label || "正在安全提交后台任务…"}
+              {serverStatus?.stage_label || copy.submitting}
             </h2>
             <p className="text-xs text-neutral-400 font-mono tabular-nums">
-              已运行 {formatElapsed(elapsed)}
-              {serverStatus
-                ? ` · 流程节点 ${serverStatus.progress_percent}%`
-                : ""}
+              {copy.elapsedMeta(
+                formatElapsed(elapsed),
+                serverStatus?.progress_percent,
+              )}
             </p>
-            <p className="text-[11px] text-emerald-300/80">
-              可以关闭此页面。服务器会继续采集和计算，稍后重新进入项目即可查看进度。
-            </p>
+            <p className="text-[11px] text-emerald-300/80">{copy.bgSafe}</p>
           </div>
         )}
       </Card>
 
       <div className="space-y-3">
-        <span className="eyebrow">本次分析内容</span>
+        <span className="eyebrow">{copy.stagesEyebrow}</span>
         <div className="space-y-2">
           {serverStages.map((stage, index) => {
             const completed = status === "completed" || activeRank > index;

@@ -7,6 +7,7 @@ import {
 } from "recharts";
 import { AlertTriangle, Download, Share2, MapPin, ShoppingBag } from "lucide-react";
 import { Card } from "@/components/ui";
+import { Locale, useLocale } from "@/lib/i18n";
 import { cn, formatPercent } from "@/lib/utils";
 import {
   THAILAND_BOUNDARY_SOURCE,
@@ -413,22 +414,22 @@ const SECTIONS = [
   "market_intelligence", "visual_evidence", "consumer_voices", "sensitivity", "methodology"
 ] as const;
 
-const SECTION_LABELS: Record<typeof SECTIONS[number], string> = {
-  executive_summary: "执行摘要",
-  market_response: "转化漏斗",
-  segments: "人群分析",
-  sample_profile: "抽样分布",
-  price_elasticity: "价格 / 客单价弹性",
-  scenarios: "情景对比",
-  geo: "地图与经营",
-  regional: "区域表现",
-  channels: "渠道适配",
-  social_dynamics: "口碑传播",
-  market_intelligence: "AI 市场情报",
-  visual_evidence: "产品视觉分析",
-  consumer_voices: "消费者声浪",
-  sensitivity: "敏感性分析",
-  methodology: "数据血缘与附录",
+const SECTION_LABELS_I18N: Record<typeof SECTIONS[number], Record<Locale, string>> = {
+  executive_summary: { en: "Executive Synthesis", th: "บทสรุปผลการทดลอง", zh: "执行摘要" },
+  market_response: { en: "Decision Funnel", th: "ลำดับขั้นการตัดสินใจ", zh: "转化漏斗" },
+  segments: { en: "Strata Breakdown", th: "การวิเคราะห์กลุ่มประชากร", zh: "分层人群表现" },
+  sample_profile: { en: "NSO Sample Distribution", th: "การกระจายตัวกลุ่มตัวอย่าง NSO", zh: "NSO 抽样分布" },
+  price_elasticity: { en: "Price Elasticity Curve", th: "เส้นความยืดหยุ่นต่อราคา", zh: "价格响应弹性" },
+  scenarios: { en: "Counterfactual Scenarios", th: "การเปรียบเทียบสถานการณ์จำลอง", zh: "反事实情景对比" },
+  geo: { en: "Spatial & Operations", th: "พื้นที่และการดำเนินงาน", zh: "空间与分时容量" },
+  regional: { en: "Regional Breakdown", th: "ผลลัพธ์รายภูมิภาค", zh: "区域表现" },
+  channels: { en: "Channel Fit Index", th: "ความเหมาะสมของช่องทาง", zh: "渠道适配指数" },
+  social_dynamics: { en: "Diffusion Scenarios", th: "แบบจำลองการแพร่กระจาย", zh: "扩散情景推演" },
+  market_intelligence: { en: "Grounded Public Evidence", th: "หลักฐานข้อมูลสาธารณะ", zh: "公开证据审计" },
+  visual_evidence: { en: "Visual Stimulus Audit", th: "การวิเคราะห์ภาพสิ่งเร้า", zh: "视觉刺激分析" },
+  consumer_voices: { en: "Qualitative Weak Signals", th: "สัญญาณเชิงคุณภาพตัวอย่าง", zh: "定性代表反馈" },
+  sensitivity: { en: "Parameter Sensitivity", th: "ความอ่อนไหวของพารามิเตอร์", zh: "参数敏感性分析" },
+  methodology: { en: "Lineage & Appendix", th: "แหล่งข้อมูลและภาคผนวก", zh: "数据血缘与附录" },
 };
 
 function reportTerms(data: ReportData) {
@@ -758,6 +759,7 @@ export function ReportClient({
   reportId?: string;
   publicReportUrl?: string;
 }) {
+  const { locale } = useLocale();
   const [activeSection, setActiveSection] = useState<typeof SECTIONS[number]>("executive_summary");
   const [reportData, setReportData] = useState<ReportData>(EMPTY_REPORT);
   const [loading, setLoading] = useState(true);
@@ -851,7 +853,9 @@ export function ReportClient({
       {/* Section Nav */}
       <aside className="w-56 shrink-0 border-r border-neutral-900 bg-base py-6 sticky top-0 h-screen overflow-y-auto">
         <div className="px-4 mb-4">
-          <span className="eyebrow">报告目录</span>
+          <span className="eyebrow">
+            {locale === "en" ? "Report Sections" : locale === "th" ? "สารบัญรายงาน" : "报告章节"}
+          </span>
         </div>
         <nav className="space-y-1 px-2">
           {visibleSections.map(sec => (
@@ -866,7 +870,7 @@ export function ReportClient({
               )}
             >
               {activeSection === sec && <span className="w-1 h-1 rounded-full bg-white shrink-0" />}
-              {SECTION_LABELS[sec]}
+              {SECTION_LABELS_I18N[sec][locale]}
             </button>
           ))}
         </nav>
@@ -874,16 +878,24 @@ export function ReportClient({
         {/* Metadata info */}
         <div className="mx-3 mt-8 p-3 rounded-xl bg-neutral-950 border border-neutral-900 text-[10px] space-y-2">
           <div>
-            <div className="text-neutral-500">本次运行编号</div>
+            <div className="text-neutral-500">
+              {locale === "en" ? "Run Identifier" : locale === "th" ? "รหัสการประมวลผล" : "运行编号"}
+            </div>
             <div className="font-mono text-neutral-300 truncate">{reportData.run_id}</div>
           </div>
           <div>
-            <div className="text-neutral-500">人口模型版本</div>
+            <div className="text-neutral-500">
+              {locale === "en" ? "Population Snapshot" : locale === "th" ? "เวอร์ชันข้อมูลประชากร" : "人口模型快照"}
+            </div>
             <div className="font-mono text-neutral-300">{reportData.world_model_version}</div>
           </div>
           <div>
-            <div className="text-neutral-500">AI 人群规模</div>
-            <div className="text-neutral-300">{reportData.population_size.toLocaleString()} 人 ({reportData.mc_rounds} 轮)</div>
+            <div className="text-neutral-500">
+              {locale === "en" ? "Synthetic Cohort" : locale === "th" ? "ขนาดประชากรสังเคราะห์" : "合成人群规模"}
+            </div>
+            <div className="text-neutral-300">
+              N = {reportData.population_size.toLocaleString()} ({reportData.mc_rounds} MC)
+            </div>
           </div>
         </div>
       </aside>
@@ -893,37 +905,61 @@ export function ReportClient({
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-neutral-900">
           <div>
-            <div className="eyebrow mb-1">Chiang Mai AI Center · 商业决策报告</div>
+            <div className="eyebrow mb-1">
+              {locale === "en"
+                ? "Thailand Digital Market Twin · Discrete-Choice Simulation Report"
+                : locale === "th"
+                  ? "Thailand Digital Market Twin · รายงานผลการจำลองแบบจำลองการเลือกเชิงไม่ต่อเนื่อง"
+                  : "泰国数字市场孪生 · 离散选择仿真实验报告"}
+            </div>
             <h1 className="text-2xl font-semibold text-white tracking-tight">{reportData.study_name}</h1>
             <p className="text-xs text-neutral-400 font-light mt-1">
-              覆盖 {reportData.population_size.toLocaleString()} 人{COUNTRY_NAME_MAP[reportData.country_code || "TH"] || "目标市场"} AI 模拟消费人群 · 深度计算样本 {(reportData.model_sample_size ?? reportData.population_size).toLocaleString()} 人 · 完成 {reportData.mc_rounds} 轮风险测试
+              {locale === "en"
+                ? `Synthetic population base N = ${reportData.population_size.toLocaleString()} (Thailand NSO) · Evaluated sample ${(reportData.model_sample_size ?? reportData.population_size).toLocaleString()} · ${reportData.mc_rounds} Monte Carlo draws`
+                : locale === "th"
+                  ? `ฐานประชากรสังเคราะห์ N = ${reportData.population_size.toLocaleString()} (NSO ไทย) · กลุ่มตัวอย่างคำนวณ ${(reportData.model_sample_size ?? reportData.population_size).toLocaleString()} · สุ่ม ${reportData.mc_rounds} รอบ Monte Carlo`
+                  : `泰国 NSO 合成人口基数 N = ${reportData.population_size.toLocaleString()} · 抽样计算样本 ${(reportData.model_sample_size ?? reportData.population_size).toLocaleString()} · ${reportData.mc_rounds} 轮蒙特卡洛抽样`}
             </p>
             <p className="text-[10px] text-neutral-500 mt-1">
-              AI 模拟消费人群由模型生成，不是真实问卷受访者或真实订单；人数表示模拟覆盖规模。
+              {locale === "en"
+                ? "Synthetic agents are generated from macro statistical margins rather than human survey respondents or merchant order logs."
+                : locale === "th"
+                  ? "ตัวแทนผู้บริโภคสังเคราะห์ถูกสร้างขึ้นจากข้อมูลสถิติมหภาค ไม่ใช่ผู้ตอบแบบสอบถามจริงหรือบันทึกคำสั่งซื้อจริง"
+                  : "合成消费者个体由官方宏观分布生成，非人类问卷受访者或历史交易订单；人数代表模型加权覆盖规模。"}
             </p>
             <p className="text-[10px] text-neutral-500 font-mono mt-1">
-              校准：{calibrationLabel(reportData.calibration_status, reportData.country_code, reportData.calibration_scope || reportData.model_lineage?.calibration?.calibration_scope)} · {reportData.simulation_model_version}
+              {locale === "en"
+                ? `Calibration: Thailand NSO Official Macro + Localized Choice Priors · ${reportData.simulation_model_version}`
+                : locale === "th"
+                  ? `การปรับเทียบ: ข้อมูลมหภาค NSO ประเทศไทย + พารามิเตอร์พฤติกรรมเฉพาะพื้นที่ · ${reportData.simulation_model_version}`
+                  : `校准：${calibrationLabel(reportData.calibration_status, reportData.country_code, reportData.calibration_scope || reportData.model_lineage?.calibration?.calibration_scope)} · ${reportData.simulation_model_version}`}
             </p>
             {((reportData.validation_scope?.choice_coefficients === "unvalidated_against_local_transactions") ||
               (reportData.model_lineage?.calibration?.validation_scope?.choice_coefficients === "unvalidated_against_local_transactions")) && (
               <p className="text-[10px] text-amber-400/90 font-mono mt-0.5">
-                实证范围：选择系数与行为特征为本地化专家先验，尚未经本地私有交易流水拟合，正式决策前建议结合试销回测。
+                {locale === "en"
+                  ? "Validation Scope: Choice utility coefficients and behavioral traits are localized expert priors not yet fitted against private transaction microdata; empirical field validation is recommended."
+                  : locale === "th"
+                    ? "ขอบเขตความตรงเชิงประจักษ์: สัมประสิทธิ์อรรถประโยชน์และคุณลักษณะเชิงพฤติกรรมเป็นค่าพารามิเตอร์ตั้งต้นที่ยังไม่ได้สอบเทียบกับข้อมูลธุรกรรมจริง แนะนำให้ทดสอบซ้ำภาคสนาม"
+                    : "实证范围：选择系数与行为特征为本地化专家先验，尚未经本地私有交易流水拟合，正式决策前建议结合试销回测。"}
               </p>
             )}
             {reportData.model_lineage?.decision_journey?.enabled && (
               <p className="text-[10px] text-cyan-200/70 mt-1">
-                多阶段决策模型：{reportData.model_lineage.decision_journey.consumer_parameter_count ?? 0} 项消费者参数 ·{" "}
-                {reportData.model_lineage.decision_journey.advanced_choice_parameter_count ?? 0} 项选择参数 ·{" "}
-                {reportData.model_lineage.decision_journey.stages?.length ?? 0} 个决策阶段
+                {locale === "en"
+                  ? `Multi-Stage Decision Model: ${reportData.model_lineage.decision_journey.consumer_parameter_count ?? 0} consumer covariates · ${reportData.model_lineage.decision_journey.advanced_choice_parameter_count ?? 0} utility parameters · ${reportData.model_lineage.decision_journey.stages?.length ?? 0} stages`
+                  : locale === "th"
+                    ? `แบบจำลองการตัดสินใจหลายขั้นตอน: ตัวแปรผู้บริโภค ${reportData.model_lineage.decision_journey.consumer_parameter_count ?? 0} รายการ · พารามิเตอร์การเลือก ${reportData.model_lineage.decision_journey.advanced_choice_parameter_count ?? 0} รายการ · ${reportData.model_lineage.decision_journey.stages?.length ?? 0} ขั้นตอน`
+                    : `多阶段决策模型：${reportData.model_lineage.decision_journey.consumer_parameter_count ?? 0} 项消费者参数 · ${reportData.model_lineage.decision_journey.advanced_choice_parameter_count ?? 0} 项选择参数 · ${reportData.model_lineage.decision_journey.stages?.length ?? 0} 个决策阶段`}
               </p>
             )}
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button onClick={shareReport} className="btn-cmai-secondary text-xs py-1.5 px-3">
-              <Share2 size={13} /> 分享
+            <button onClick={shareReport} className="btn-research-secondary text-xs py-1.5 px-3">
+              <Share2 size={13} /> {locale === "en" ? "Share" : locale === "th" ? "แชร์" : "分享"}
             </button>
-            <button onClick={() => window.print()} className="btn-cmai-primary text-xs py-1.5 px-3">
-              <Download size={13} /> 打印 / 存 PDF
+            <button onClick={() => window.print()} className="btn-research-primary text-xs py-1.5 px-3">
+              <Download size={13} /> {locale === "en" ? "Print / PDF" : locale === "th" ? "พิมพ์ / PDF" : "打印 / 存 PDF"}
             </button>
           </div>
         </div>
@@ -2263,7 +2299,7 @@ function SensitivitySection({ data }: { data: ReportData }) {
       <Card>
         <div className="space-y-4">
           {params.length === 0 && (
-            <p className="text-xs text-neutral-400">本套餐未生成敏感性或支付意愿（WTP）结果。</p>
+            <p className="text-xs text-neutral-400">当前抽样配置未输出边际支付意愿（WTP）分解项。</p>
           )}
           {params.map((p, i) => (
             <div key={i} className="space-y-1">
