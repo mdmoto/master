@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronRight, ImagePlus, Plus, X, Link as LinkIcon } from "lucide-react";
 import { STUDY_TYPE_META, PLAN_META, TEMPLATES } from "@/lib/product-catalog";
-import { getStoredToken, getStoredUser } from "@/lib/auth-session";
 import { getStoredAiApiKey, setStoredAiApiKey } from "@/lib/api-client";
+import { useLocale, STUDY_TYPE_I18N, PLAN_I18N } from "@/lib/i18n";
 import { Card, Input } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -255,25 +255,9 @@ export function NewStudyWizard() {
     setState(prev => ({ ...prev, ...updates }));
   }, []);
 
+  const { locale } = useLocale();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState<boolean | null>(null);
-  const [returnPath, setReturnPath] = useState("/studies/new");
-
-  useEffect(() => {
-    const user = getStoredUser();
-    setAuthReady(Boolean(getStoredToken()));
-    // A new account should begin with its included preview instead of a paid
-    // plan it cannot run. Do not override an explicit template/user choice.
-    if ((user?.free_preview_runs_balance ?? 0) > 0) {
-      setState(current =>
-        current.plan_code === INIT_STATE.plan_code
-          ? { ...current, plan_code: "PREVIEW" }
-          : current,
-      );
-    }
-    setReturnPath(`${window.location.pathname}${window.location.search}`);
-  }, []);
 
   const handleSubmit = async () => {
     if (submitting) return;
@@ -351,36 +335,12 @@ export function NewStudyWizard() {
   };
 
   const STEPS = [
-    { label: "研究选型" },
-    { label: "资料填写" },
-    { label: "假设确认" },
-    { label: "商业问题" },
-    { label: "分析方式" },
+    { label: locale === "en" ? "Study Type" : locale === "th" ? "ประเภทการวิจัย" : "研究选型" },
+    { label: locale === "en" ? "Inputs" : locale === "th" ? "ข้อมูลนำเข้า" : "资料填写" },
+    { label: locale === "en" ? "Assumptions" : locale === "th" ? "สมมติฐาน" : "假设确认" },
+    { label: locale === "en" ? "Questions" : locale === "th" ? "โจทย์วิจัย" : "商业问题" },
+    { label: locale === "en" ? "Scale & API Key" : locale === "th" ? "ขนาดและ API Key" : "规模与 Key" },
   ];
-
-  if (authReady === null) {
-    return <div className="p-8 text-xs text-neutral-400">正在检查工作区登录状态…</div>;
-  }
-
-  if (!authReady) {
-    return (
-      <div className="max-w-xl mx-auto p-8">
-        <Card>
-          <div className="eyebrow mb-2">需要登录工作区</div>
-          <h2 className="text-lg font-semibold text-white">登录后创建研究</h2>
-          <p className="text-sm text-neutral-400 mt-2">
-            实验输入与仿真报告会保存在您的研究工作区中（提交运行须在最后一步填写您自己的 Gemini API Key）。
-          </p>
-          <Link
-            href={`/login?next=${encodeURIComponent(returnPath)}`}
-            className="btn-cmai-primary mt-5"
-          >
-            登录 / 注册
-          </Link>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-4xl mx-auto p-8 space-y-8">
@@ -452,12 +412,23 @@ function Step1({ state, update, onNext }: {
   update: (u: Partial<WizardState>) => void;
   onNext: () => void;
 }) {
+  const { locale } = useLocale();
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">第 1 步 / 共 5 步</div>
-        <h2 className="font-display text-xl font-semibold text-white tracking-tight">选择您的商业出海场景</h2>
-        <p className="text-xs text-neutral-400 font-light mt-1">六国全量覆盖官方宏观统计金字塔与真实区域网格；泰国/马来西亚搭载本地化行为先验，印/越/菲/新搭载跨市场迁移先验。</p>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Step 1 of 5" : locale === "th" ? "ขั้นตอนที่ 1 จาก 5" : "第 1 步 / 共 5 步"}
+        </div>
+        <h2 className="font-display text-xl font-semibold text-white tracking-tight">
+          {locale === "en" ? "Select Thailand Research Scenario" : locale === "th" ? "เลือกประเภทการทดลองตลาดไทย" : "选择泰国市场研究场景"}
+        </h2>
+        <p className="text-xs text-neutral-400 font-light mt-1">
+          {locale === "en"
+            ? "Calibrated exclusively for Thailand (77 provinces) using Thailand NSO macro statistics and localized choice priors."
+            : locale === "th"
+              ? "ปรับเทียบเฉพาะประเทศไทย (77 จังหวัด) โดยใช้ข้อมูลสถิติมหภาคของสำนักงานสถิติแห่งชาติ (NSO)"
+              : "仅面向泰国 77 府，基于泰国国家统计局（NSO）官方宏观统计与本地化行为先验校准。"}
+        </p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -499,6 +470,7 @@ function Step1({ state, update, onNext }: {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {Object.entries(STUDY_TYPE_META).map(([key, meta]) => {
           const active = state.study_type === key;
+          const loc = STUDY_TYPE_I18N[key]?.[locale];
           return (
             <button
               key={key}
@@ -518,11 +490,11 @@ function Step1({ state, update, onNext }: {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className={cn("text-xs font-semibold tracking-tight", active ? "text-white" : "text-neutral-200")}>
-                      {meta.label}
+                      {loc?.label || meta.label}
                     </span>
                     {active && <Check size={14} className="text-white" />}
                   </div>
-                  <p className="text-[11px] text-neutral-400 font-light mt-1 line-clamp-2 leading-relaxed">{meta.desc}</p>
+                  <p className="text-[11px] text-neutral-400 font-light mt-1 line-clamp-2 leading-relaxed">{loc?.desc || meta.desc}</p>
                 </div>
               </div>
             </button>
@@ -1134,46 +1106,119 @@ function Step5({ state, update, onBack, onSubmit, submitting }: {
   onSubmit: () => void;
   submitting: boolean;
 }) {
+  const { locale } = useLocale();
   const selected = PLAN_META[state.plan_code];
   const [aiApiKey, setAiApiKey] = useState(() => getStoredAiApiKey());
   const keyValid = aiApiKey.trim().length >= 10;
 
+  const step5Labels = {
+    en: {
+      eyebrow: "Step 5 of 5",
+      title: "Simulation Scale & Gemini API Key",
+      sub: "Open-access Thailand Market Twin prototype (zero fees). Please enter your own Gemini API Key to execute the simulation.",
+      keyLabel: "Gemini API Key",
+      required: "* Required",
+      keyHint: "Stored in your browser only; forwarded via X-AI-API-Key",
+      keyPlaceholder: "Enter your Gemini API Key (e.g. AIzaSy...)",
+      keyErr: "Please enter a valid Gemini API Key (min 10 chars) before running.",
+      agents: "synthetic consumers",
+      badge: "Academic Free · BYOK",
+      scenarios: "scenarios",
+      summary: "Simulation Summary",
+      studyName: "Study Name",
+      unnamed: "(Untitled)",
+      studyType: "Study Type",
+      scale: "Sample Scale",
+      pop: "Population Base",
+      access: "Access Mode",
+      byokVal: "BYOK (Researcher Gemini API Key)",
+      back: "← Back",
+      run: "Submit & Run Simulation →",
+      running: "Creating & Running…",
+    },
+    th: {
+      eyebrow: "ขั้นตอนที่ 5 จาก 5",
+      title: "เลือกขนาดกลุ่มตัวอย่างและกรอก AI API Key",
+      sub: "ระบบวิจัยต้นแบบสำหรับประเทศไทย (ไม่มีค่าใช้จ่าย) กรุณากรอก Gemini API Key ของท่านเองเพื่อเริ่มจำลอง",
+      keyLabel: "Gemini API Key",
+      required: "* จำเป็น",
+      keyHint: "เก็บไว้ในเบราว์เซอร์ของคุณเท่านั้น และส่งผ่าน Header X-AI-API-Key",
+      keyPlaceholder: "กรอก Gemini API Key ของคุณ (เช่น AIzaSy...)",
+      keyErr: "กรุณากรอก Gemini API Key ที่ถูกต้อง (อย่างน้อย 10 ตัวอักษร) ก่อนเริ่มการจำลอง",
+      agents: "ผู้บริโภคจำลอง",
+      badge: "ฟรีเพื่อการศึกษา · BYOK",
+      scenarios: "ทางเลือก",
+      summary: "สรุปข้อมูลการจำลอง",
+      studyName: "ชื่องานวิจัย",
+      unnamed: "(ยังไม่ระบุ)",
+      studyType: "ประเภทการวิจัย",
+      scale: "ขนาดกลุ่มตัวอย่าง",
+      pop: "จำนวนประชากรจำลอง",
+      access: "สิทธิ์การใช้งาน",
+      byokVal: "BYOK (ใช้ Gemini API Key ของผู้วิจัย)",
+      back: "← ย้อนกลับ",
+      run: "ส่งข้อมูลและเริ่มจำลองทันที →",
+      running: "กำลังสร้างงานวิจัย…",
+    },
+    zh: {
+      eyebrow: "第 5 步 / 共 5 步",
+      title: "选择仿真规模与填写 AI API Key",
+      sub: "本系统为泰国数字市场孪生学术研究版（免登录、无收费），需填写您自己的 Gemini API Key 方可运行仿真。",
+      keyLabel: "Gemini API Key",
+      required: "* 必填",
+      keyHint: "仅保存在本地浏览器，随请求转发至推理网关",
+      keyPlaceholder: "请输入您的 Gemini API Key（例如 AIzaSy...）",
+      keyErr: "请先输入有效的 Gemini API Key（至少 10 个字符），否则无法启动仿真。",
+      agents: "人 AI 模拟消费人群",
+      badge: "学术免费 · BYOK",
+      scenarios: "个方案对比",
+      summary: "分析内容确认",
+      studyName: "项目名称",
+      unnamed: "（未填写）",
+      studyType: "研究类型",
+      scale: "分析方式",
+      pop: "AI人群规模",
+      access: "准入方式",
+      byokVal: "BYOK（自备 Gemini API Key）",
+      back: "← 返回",
+      run: "提交并立即运行 →",
+      running: "正在创建研究…",
+    },
+  }[locale];
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">第 5 步 / 共 5 步</div>
-        <h2 className="font-display text-xl font-semibold text-white tracking-tight">选择仿真规模与填写 AI API Key</h2>
-        <p className="text-xs text-neutral-400 font-light mt-1">
-          本系统为泰国数字市场孪生学术研究版（无商业收费），需填写您自己的 Gemini API Key 方可运行仿真。
-        </p>
+        <div className="eyebrow mb-1">{step5Labels.eyebrow}</div>
+        <h2 className="font-display text-xl font-semibold text-white tracking-tight">{step5Labels.title}</h2>
+        <p className="text-xs text-neutral-400 font-light mt-1">{step5Labels.sub}</p>
       </div>
 
       <Card className="bg-neutral-950 border-neutral-800 space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <label className="text-xs font-semibold text-white">
-            Gemini API Key <span className="text-rose-400">* 必填</span>
+            {step5Labels.keyLabel} <span className="text-rose-400">{step5Labels.required}</span>
           </label>
-          <span className="text-[10px] font-mono text-neutral-400">仅保存在本地浏览器，随请求转发至推理网关</span>
+          <span className="text-[10px] font-mono text-neutral-400">{step5Labels.keyHint}</span>
         </div>
         <Input
           type="password"
           value={aiApiKey}
-          placeholder="请输入您的 Gemini API Key（例如 AIzaSy...）"
+          placeholder={step5Labels.keyPlaceholder}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             setAiApiKey(e.target.value);
             setStoredAiApiKey(e.target.value);
           }}
         />
         {!keyValid && (
-          <p className="text-[11px] text-amber-400 font-mono">
-            请先输入有效的 Gemini API Key（至少 10 个字符），否则无法启动仿真。
-          </p>
+          <p className="text-[11px] text-amber-400 font-mono">{step5Labels.keyErr}</p>
         )}
       </Card>
 
       <div className="space-y-3">
         {(Object.entries(PLAN_META) as [PlanCode, typeof PLAN_META[PlanCode]][]).map(([code, plan]) => {
           const active = state.plan_code === code;
+          const locPlan = PLAN_I18N[code]?.[locale];
           return (
             <button
               key={code}
@@ -1185,26 +1230,16 @@ function Step5({ state, update, onBack, onSubmit, submitting }: {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <span className="font-semibold text-xs text-white">{plan.label}</span>
-                  <span className="text-xs font-mono text-neutral-400">{plan.population.toLocaleString()} 人 AI 模拟消费人群</span>
+                  <span className="font-semibold text-xs text-white">{locPlan?.label || plan.label}</span>
+                  <span className="text-xs font-mono text-neutral-400">{plan.population.toLocaleString()} {step5Labels.agents}</span>
                 </div>
-                <span className="text-xs font-mono text-accent">学术免费 · BYOK</span>
+                <span className="text-xs font-mono text-accent">{step5Labels.badge}</span>
               </div>
-              <p className="text-[11px] text-neutral-400 font-light mt-1">{plan.desc}</p>
+              <p className="text-[11px] text-neutral-400 font-light mt-1">{locPlan?.desc || plan.desc}</p>
               <div className="flex items-center gap-3 mt-2 text-[10px] text-neutral-500 font-mono">
-                <span>AI人群分析</span>
+                <span>MNL + Monte Carlo</span>
                 <span>·</span>
-                <span>{plan.scenarios} 个方案对比</span>
-                <span>·</span>
-                <span>
-                  {code === "PROFESSIONAL"
-                    ? "完整决策报告"
-                    : code === "BASIC_DECISION"
-                      ? "基础决策报告"
-                      : code === "STANDARD"
-                        ? "快速方案比较"
-                        : "方向预览"}
-                </span>
+                <span>{plan.scenarios} {step5Labels.scenarios}</span>
               </div>
             </button>
           );
@@ -1212,24 +1247,24 @@ function Step5({ state, update, onBack, onSubmit, submitting }: {
       </div>
 
       <Card className="bg-black">
-        <div className="eyebrow mb-2">分析内容确认</div>
+        <div className="eyebrow mb-2">{step5Labels.summary}</div>
         <div className="space-y-1.5 text-xs font-light">
-          <div className="flex justify-between"><span className="text-neutral-400">项目名称</span><span className="text-white">{state.name || "（未填写）"}</span></div>
-          <div className="flex justify-between"><span className="text-neutral-400">研究类型</span><span className="text-white">{state.study_type ? STUDY_TYPE_META[state.study_type].label : "—"}</span></div>
-          <div className="flex justify-between"><span className="text-neutral-400">分析方式</span><span className="text-white">{selected.label}</span></div>
-          <div className="flex justify-between"><span className="text-neutral-400">AI人群规模</span><span className="text-white font-mono">{selected.population.toLocaleString()} 人</span></div>
-          <div className="flex justify-between"><span className="text-neutral-400">计费方式</span><span className="text-white font-mono">BYOK（自备 AI API Key）</span></div>
+          <div className="flex justify-between"><span className="text-neutral-400">{step5Labels.studyName}</span><span className="text-white">{state.name || step5Labels.unnamed}</span></div>
+          <div className="flex justify-between"><span className="text-neutral-400">{step5Labels.studyType}</span><span className="text-white">{state.study_type ? (STUDY_TYPE_I18N[state.study_type]?.[locale]?.label || STUDY_TYPE_META[state.study_type].label) : "—"}</span></div>
+          <div className="flex justify-between"><span className="text-neutral-400">{step5Labels.scale}</span><span className="text-white">{PLAN_I18N[state.plan_code]?.[locale]?.label || selected.label}</span></div>
+          <div className="flex justify-between"><span className="text-neutral-400">{step5Labels.pop}</span><span className="text-white font-mono">{selected.population.toLocaleString()}</span></div>
+          <div className="flex justify-between"><span className="text-neutral-400">{step5Labels.access}</span><span className="text-white font-mono">{step5Labels.byokVal}</span></div>
         </div>
       </Card>
 
       <div className="flex justify-between pt-4">
-        <button onClick={onBack} className="btn-lazzor-ghost">← 返回</button>
+        <button onClick={onBack} className="btn-lazzor-ghost">{step5Labels.back}</button>
         <button
           onClick={onSubmit}
           disabled={submitting || !keyValid}
           className={cn("btn-lazzor-primary", (submitting || !keyValid) && "opacity-50 cursor-not-allowed")}
         >
-          {submitting ? "正在创建研究…" : "提交并立即运行 →"}
+          {submitting ? step5Labels.running : step5Labels.run}
         </button>
       </div>
     </div>

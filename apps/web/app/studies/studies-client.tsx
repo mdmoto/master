@@ -51,8 +51,13 @@ export function StudiesClient() {
     <div className="p-5 sm:p-8 space-y-6 max-w-7xl mx-auto">
       {error && (
         <Card>
-          <p className="text-sm text-rose-300">{error}</p>
-          <Link href="/login" className="btn-cmai-primary mt-4">登录工作区</Link>
+          <p className="text-sm text-neutral-300">
+            Backend API not connected yet. You can create a new simulation study or view the built-in Thailand baseline demo.
+          </p>
+          <div className="flex gap-3 mt-4">
+            <Link href="/studies/new" className="btn-cmai-primary">New Study</Link>
+            <Link href="/demo/pet-water" className="btn-cmai-secondary">Baseline Demo</Link>
+          </div>
         </Card>
       )}
       {!error && (

@@ -4,46 +4,42 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import {
-  getMeApi,
   listStudiesApi,
   StudyListItem,
-  UserProfile,
 } from "@/lib/api-client";
 import { STUDY_TYPE_META } from "@/lib/product-catalog";
+import { useLocale, STUDY_TYPE_I18N } from "@/lib/i18n";
 import { Card, EmptyState, PlanBadge, StatusBadge } from "@/components/ui";
 import { formatRelativeTime, isRunning, needsAction } from "@/lib/utils";
 
 const QUICK_TEMPLATES = [
   {
     icon: "🐈",
-    label: "宠物饮水机样例报告",
+    label: { en: "Thailand Baseline Demo", th: "รายงานตัวอย่างไทย", zh: "泰国宠物饮水机样例报告" },
     href: "/demo/pet-water",
   },
   {
     icon: "📦",
-    label: "通用新品",
+    label: { en: "Product Validation", th: "ทดสอบสินค้าใหม่", zh: "通用新品" },
     href: "/studies/new?type=PRODUCT_VALIDATION",
   },
   {
     icon: "฿",
-    label: "价格测试",
+    label: { en: "Pricing & Elasticity", th: "ทดสอบความยืดหยุ่นราคา", zh: "价格测试" },
     href: "/studies/new?type=PRICING_STUDY",
   },
 ];
 
 export function DashboardClient() {
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const { locale } = useLocale();
   const [studies, setStudies] = useState<StudyListItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [offlineNote, setOfflineNote] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([getMeApi(), listStudiesApi()])
-      .then(([profile, records]) => {
-        setUser(profile);
-        setStudies(records);
-      })
-      .catch(err => setError(err instanceof Error ? err.message : "读取工作区失败"))
+    listStudiesApi()
+      .then(records => setStudies(records))
+      .catch(() => setOfflineNote("Backend API not connected (static preview mode)"))
       .finally(() => setLoading(false));
   }, []);
 
@@ -57,36 +53,49 @@ export function DashboardClient() {
   );
 
   if (loading) {
-    return <div className="p-8 text-sm text-neutral-400">正在读取您的工作区…</div>;
-  }
-
-  if (error || !user) {
-    return (
-      <div className="p-8 max-w-3xl mx-auto">
-        <Card>
-          <span className="eyebrow">需要登录账号</span>
-          <h1 className="text-xl font-semibold text-white mt-2">请先登录工作区</h1>
-          <p className="text-sm text-neutral-400 mt-2">
-            项目、额度和报告均按账号隔离保存。
-          </p>
-          <Link href="/login" className="btn-cmai-primary mt-5">
-            登录或注册 <ArrowRight size={14} />
-          </Link>
-        </Card>
-      </div>
-    );
+    return <div className="p-8 text-sm text-neutral-400">Loading workspace…</div>;
   }
 
   return (
     <div className="p-5 sm:p-8 space-y-8 max-w-7xl mx-auto">
+      {offlineNote && (
+        <Card className="border-neutral-800 bg-neutral-950/70">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-neutral-400">
+              {locale === "en"
+                ? "Academic static UI mode — you can configure a new experiment or inspect the built-in Thailand baseline report directly."
+                : locale === "th"
+                  ? "โหมดแสดงผลหน้าเว็บวิชาการ — สามารถเริ่มตั้งค่าการทดลองใหม่หรือดูรายงานตัวอย่างของไทยได้ทันที"
+                  : "当前为纯静态前端预览模式 — 可直接新建实验或查看内置泰国基线案例报告。"}
+            </div>
+            <Link href="/studies/new" className="btn-cmai-primary text-xs shrink-0">
+              {locale === "en" ? "New Experiment" : locale === "th" ? "สร้างงานวิจัยใหม่" : "新建实验"} <ArrowRight size={13} />
+            </Link>
+          </div>
+        </Card>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-8 border-b border-neutral-900">
         <div className="max-w-2xl">
-          <span className="eyebrow mb-3">🇹🇭 泰国出海商业沙盘控制台</span>
+          <span className="eyebrow mb-3">
+            {locale === "en"
+              ? "Thailand Market Twin · Academic Console"
+              : locale === "th"
+                ? "Thailand Market Twin · แผงควบคุมงานวิจัย"
+                : "泰国数字市场孪生 · 学术控制台"}
+          </span>
           <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight leading-tight">
-            在资本投入前，完成数万次真实消费推演
+            {locale === "en"
+              ? "Discrete-Choice Simulation Workspace (Thailand NSO)"
+              : locale === "th"
+                ? "พื้นที่ทดลองแบบจำลองการเลือกผู้บริโภคไทย (NSO)"
+                : "泰国 77 府合成消费人群与离散选择实验台"}
           </h1>
           <p className="text-sm text-neutral-400 font-light mt-3 leading-relaxed">
-            全面覆盖消费品验证、动态定价、门店选址、广告素材与经营优化，掌控商业出海风控全景。
+            {locale === "en"
+              ? "Covers product validation, pricing elasticity, venue feasibility, ad testing, and operating scenarios."
+              : locale === "th"
+                ? "ครอบคลุมการทดสอบสินค้า ความยืดหยุ่นราคา ศักยภาพทำเล สื่อโฆษณา และแบบจำลองการดำเนินงาน"
+                : "覆盖消费品验证、动态定价、门店选址、广告素材与经营情景推演。"}
           </p>
         </div>
         <Link href="/studies/new" className="btn-cmai-primary shrink-0">
@@ -95,12 +104,12 @@ export function DashboardClient() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-        <StatCard label="运行中" value={summary.running} />
-        <StatCard label="已完成" value={summary.completed} />
-        <StatCard label="需要处理" value={summary.action} />
-        <StatCard label="赠送积分" value={user.credits_balance} />
-        <StatCard label="基础决策次数" value={user.basic_decision_runs_balance} />
-        <StatCard label="深度决策次数" value={user.deep_decision_runs_balance} />
+        <StatCard label={locale === "en" ? "Running" : locale === "th" ? "กำลังรัน" : "运行中"} value={summary.running} />
+        <StatCard label={locale === "en" ? "Completed" : locale === "th" ? "เสร็จสิ้น" : "已完成"} value={summary.completed} />
+        <StatCard label={locale === "en" ? "Action Needed" : locale === "th" ? "ต้องตรวจสอบ" : "需要处理"} value={summary.action} />
+        <StatCard label={locale === "en" ? "Total Studies" : locale === "th" ? "งานวิจัยทั้งหมด" : "研究总数"} value={studies.length} />
+        <StatCard label={locale === "en" ? "TH Provinces" : locale === "th" ? "จังหวัดไทย" : "泰国府数"} value={77} />
+        <StatCard label={locale === "en" ? "Synthetic Base" : locale === "th" ? "ประชากรจำลอง" : "数字人基数"} value={300000} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -134,12 +143,12 @@ export function DashboardClient() {
           <div className="space-y-2">
             {QUICK_TEMPLATES.map(item => (
               <Link
-                key={item.label}
+                key={item.href}
                 href={item.href}
                 className="flex items-center gap-3 rounded-xl border border-neutral-900 bg-black p-3 hover:border-neutral-700 transition-colors"
               >
                 <span className="text-lg">{item.icon}</span>
-                <span className="text-xs text-neutral-200">{item.label}</span>
+                <span className="text-xs text-neutral-200">{item.label[locale]}</span>
                 <ArrowRight size={13} className="ml-auto text-neutral-500" />
               </Link>
             ))}

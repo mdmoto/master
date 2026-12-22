@@ -140,10 +140,20 @@ def get_current_user_required(
     db: Session = Depends(get_db)
 ) -> User:
     user = get_current_user_optional(token, db)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="请先登录或注册账号",
-            headers={"WWW-Authenticate": "Bearer"},
+    if user:
+        return user
+    # Academic open-access mode: auto-provision default researcher workspace without login
+    guest = db.query(User).filter(User.email == "researcher@academic.local").first()
+    if not guest:
+        guest = User(
+            email="researcher@academic.local",
+            password_hash=hash_password(secrets.token_hex(16)),
+            name="Academic Researcher",
+            company="Master Thesis Prototype",
+            plan_tier="ACADEMIC",
+            credits_balance=0,
         )
-    return user
+        db.add(guest)
+        db.commit()
+        db.refresh(guest)
+    return guest

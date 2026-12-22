@@ -2,190 +2,144 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { clsx } from "clsx";
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
   FileText,
   FlaskConical,
+  KeyRound,
   LayoutDashboard,
-  LogOut,
-  PlusCircle,
-  ShieldCheck,
-  User as UserIcon,
-  Zap,
 } from "lucide-react";
-import { AuthModal } from "@/components/auth-modal";
-import {
-  AUTH_EVENT,
-  StoredUser,
-  clearAuthSession,
-  getStoredUser,
-  updateStoredUser,
-} from "@/lib/auth-session";
-import { getMeApi } from "@/lib/api-client";
 import { BrandMark } from "@/components/brand-mark";
+import { LanguageSwitcher, Locale, useLocale } from "@/lib/i18n";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "控制台", icon: LayoutDashboard },
-  { href: "/studies", label: "研究项目", icon: FlaskConical },
-  { href: "/templates", label: "模板库", icon: FileText },
-];
+const NAV_LABELS: Record<Locale, { workspace: string; dashboard: string; studies: string; templates: string; methodology: string; openAccess: string; byokNote: string }> = {
+  en: {
+    workspace: "Research Workspace",
+    dashboard: "Dashboard",
+    studies: "Studies",
+    templates: "Templates",
+    methodology: "Methodology",
+    openAccess: "Open Academic Access",
+    byokNote: "Thailand NSO · BYOK Mode",
+  },
+  th: {
+    workspace: "พื้นที่งานวิจัย",
+    dashboard: "แดชบอร์ด",
+    studies: "โครงการวิจัย",
+    templates: "เทมเพลต",
+    methodology: "ระเบียบวิธีวิจัย",
+    openAccess: "เปิดใช้งานเพื่อการวิจัย",
+    byokNote: "ข้อมูล NSO ไทย · ใช้ Key ส่วนตัว",
+  },
+  zh: {
+    workspace: "研究工作区",
+    dashboard: "控制台",
+    studies: "研究项目",
+    templates: "模板库",
+    methodology: "方法与数据",
+    openAccess: "学术开放直通",
+    byokNote: "泰国 NSO · BYOK 模式",
+  },
+};
 
 export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
-  const [user, setUser] = useState<StoredUser | null>(null);
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const { locale } = useLocale();
+  const t = NAV_LABELS[locale];
 
-  useEffect(() => {
-    const cached = getStoredUser();
-    setUser(cached);
-    if (cached) {
-      getMeApi()
-        .then(profile => {
-          setUser(profile);
-          updateStoredUser(profile);
-        })
-        .catch(() => setUser(null));
-    }
-    const syncAuth = (event: Event) => {
-      setUser((event as CustomEvent<StoredUser | null>).detail);
-    };
-    window.addEventListener(AUTH_EVENT, syncAuth);
-    return () => window.removeEventListener(AUTH_EVENT, syncAuth);
-  }, []);
-
-  const handleLogout = () => {
-    clearAuthSession();
-    setUser(null);
-  };
-  const navItems = NAV_ITEMS;
+  const navItems = [
+    { href: "/dashboard", label: t.dashboard, icon: LayoutDashboard },
+    { href: "/studies", label: t.studies, icon: FlaskConical },
+    { href: "/templates", label: t.templates, icon: FileText },
+    { href: "/methodology", label: t.methodology, icon: BookOpen },
+  ];
 
   return (
-    <>
-      <aside
+    <aside
+      className={clsx(
+        "flex flex-col h-screen sticky top-0 transition-all duration-300 shrink-0",
+        "border-r border-neutral-900 bg-base relative",
+        collapsed ? "w-16" : "w-60",
+      )}
+    >
+      <div
         className={clsx(
-          "flex flex-col h-screen sticky top-0 transition-all duration-300 shrink-0",
-          "border-r border-neutral-900 bg-base",
-          collapsed ? "w-16" : "w-56",
+          "flex items-center gap-3 px-4 h-20 border-b border-neutral-900",
+          collapsed && "justify-center px-0",
         )}
       >
+        <Link href="/" className="flex items-center w-full">
+          <BrandMark full={!collapsed} priority />
+        </Link>
+      </div>
+
+      <nav className="flex-1 py-4 space-y-0.5 px-3 overflow-y-auto">
+        {!collapsed && (
+          <div className="px-2 mb-2 text-[10px] uppercase font-mono tracking-widest text-neutral-400 font-semibold">
+            {t.workspace}
+          </div>
+        )}
+        {navItems.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={clsx(
+                "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors group",
+                active
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-400 hover:text-white hover:bg-neutral-900/60",
+              )}
+              title={collapsed ? label : undefined}
+            >
+              <Icon size={16} className="shrink-0" />
+              {!collapsed && <span>{label}</span>}
+              {active && !collapsed && (
+                <span className="ml-auto w-1 h-1 rounded-full bg-white" />
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="p-3 border-t border-neutral-900 space-y-2.5">
+        {!collapsed && (
+          <div className="flex justify-center">
+            <LanguageSwitcher compact />
+          </div>
+        )}
         <div
           className={clsx(
-            "flex items-center gap-3 px-4 h-24 border-b border-neutral-900",
-            collapsed && "justify-center px-0",
+            "p-2.5 rounded-xl bg-neutral-950 border border-neutral-900 space-y-1",
+            collapsed && "text-center px-1",
           )}
         >
-          <Link href="/" className="flex items-center justify-center group w-full">
-            <BrandMark
-              full={!collapsed}
-              className={collapsed ? "w-9 h-9 shrink-0" : "w-44 h-auto"}
-              priority
-            />
-          </Link>
-        </div>
-
-        <nav className="flex-1 py-4 space-y-0.5 px-3 overflow-y-auto">
+          <div className="flex items-center gap-2 text-xs font-medium text-neutral-200 justify-center sm:justify-start">
+            <KeyRound size={13} className="text-blue-300 shrink-0" />
+            {!collapsed && <span className="truncate">{t.openAccess}</span>}
+          </div>
           {!collapsed && (
-            <div className="px-2 mb-2 text-[10px] uppercase font-mono tracking-widest text-neutral-400 font-semibold">
-              工作区
+            <div className="text-[10px] font-mono text-neutral-400">
+              {t.byokNote}
             </div>
-          )}
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={clsx(
-                  "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors group",
-                  active
-                    ? "bg-neutral-900 text-white"
-                    : "text-neutral-400 hover:text-white hover:bg-neutral-900/60",
-                )}
-                title={collapsed ? label : undefined}
-              >
-                <Icon size={16} className="shrink-0" />
-                {!collapsed && <span>{label}</span>}
-                {active && !collapsed && (
-                  <span className="ml-auto w-1 h-1 rounded-full bg-white" />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="p-3 border-t border-neutral-900 space-y-2">
-          {user ? (
-            <div
-              className={clsx(
-                "p-2 rounded-xl bg-neutral-950 border border-neutral-900 space-y-2",
-                collapsed && "text-center",
-              )}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-6 h-6 rounded-full bg-neutral-700 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                    {user.name?.[0]?.toUpperCase() || "U"}
-                  </div>
-                  {!collapsed && (
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white truncate">
-                        {user.name || "用户"}
-                      </div>
-                      <div className="text-[10px] text-neutral-400 font-mono flex items-center gap-1">
-                        <Zap size={10} /> 泰国学术版 · BYOK
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {!collapsed && (
-                  <button
-                    onClick={handleLogout}
-                    aria-label="退出登录"
-                    className="text-neutral-500 hover:text-rose-400 transition-colors"
-                  >
-                    <LogOut size={13} />
-                  </button>
-                )}
-              </div>
-              {!collapsed && (
-                <div className="w-full text-[10px] py-1 px-2 rounded-lg text-center font-mono text-neutral-400 border border-neutral-800 bg-neutral-900/50">
-                  Thailand NSO · 学术研究模式
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowAuthModal(true)}
-              className={clsx(
-                "w-full btn-cmai-primary text-xs py-2 justify-center",
-                collapsed && "px-0 text-[10px]",
-              )}
-            >
-              <UserIcon size={14} /> {!collapsed && "登录 / 注册"}
-            </button>
           )}
         </div>
+      </div>
 
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          aria-label={collapsed ? "展开导航" : "收起导航"}
-          className="absolute -right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-white transition-colors z-10"
-        >
-          {collapsed ? <ChevronRight size={11} /> : <ChevronLeft size={11} />}
-        </button>
-      </aside>
-
-      <AuthModal
-        isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
-        onSuccess={newUser => setUser(newUser)}
-      />
-    </>
+      <button
+        onClick={() => setCollapsed(!collapsed)}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        className="absolute -right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-white transition-colors z-10"
+      >
+        {collapsed ? <ChevronRight size={11} /> : <ChevronLeft size={11} />}
+      </button>
+    </aside>
   );
 }
 
@@ -203,10 +157,15 @@ export function TopBar({
           {title}
         </h1>
       )}
-      <div className="flex items-center gap-3 ml-auto">{actions}</div>
+      <div className="flex items-center gap-3 ml-auto">
+        <LanguageSwitcher compact />
+        {actions}
+      </div>
     </header>
   );
 }
+
+export const TopHeader = TopBar;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
