@@ -1,0 +1,2 @@
+# Backward-compatible development entrypoint.
+-r requirements-api.txt

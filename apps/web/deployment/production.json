@@ -1,0 +1,6 @@
+{
+  "siteOrigin": "https://ai.lazzor.com",
+  "apiOrigin": "https://ai.lazzor.com/api",
+  "apiGateway": "cloudflare-worker",
+  "cloudflarePagesProject": "ai"
+}
