@@ -1237,7 +1237,7 @@ function PriceElasticitySection({ data }: { data: ReportData }) {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 10, right: 25, left: 10, bottom: 15 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#242424" />
-              <XAxis dataKey="price" tick={{ fill: "#86868b", fontSize: 11 }} label={{ value: `售价（${currencyCode}）`, position: "insideBottom", offset: -8, fill: "#86868b", fontSize: 10 }} />
+              <XAxis dataKey="price" tick={{ fill: "#86868b", fontSize: 11 }} label={{ value: `商品价格自变量 P（${currencyCode}）`, position: "insideBottom", offset: -8, fill: "#86868b", fontSize: 10 }} />
               <YAxis
                 yAxisId="left"
                 orientation="left"
@@ -2078,7 +2078,7 @@ function MarketIntelligenceSection({ data }: { data: ReportData }) {
               </p>
             </div>
             <span className="text-[9px] text-cyan-100 bg-cyan-400/10 px-2 py-1 rounded-full whitespace-nowrap">
-              约 {firecrawlCollector.estimated_credits ?? 0} 检索额度
+              {firecrawlCollector.query_count ?? 0} 组结构化查询
             </span>
           </div>
           {!!research?.consumer_search_queries?.length && (
@@ -2283,9 +2283,9 @@ function SensitivitySection({ data }: { data: ReportData }) {
   if (midpoint && elasticity.length >= 3) {
     const lower = elasticity[Math.max(0, Math.floor(elasticity.length / 2) - 1)];
     params.unshift({
-      name: "售价",
+      name: "价格自变量 (P)",
       impact: Math.min(1, Math.abs(lower.purchase_rate - midpoint.purchase_rate) / Math.max(0.01, midpoint.purchase_rate)),
-      desc: `售价从 ${currencySymbol}${midpoint.price} 降至 ${currencySymbol}${lower.price} 时，模型购买概率由 ${formatPercent(midpoint.purchase_rate)} 变为 ${formatPercent(lower.purchase_rate)}`,
+      desc: `测试商品价格 P 从 ${currencySymbol}${midpoint.price} 调整至 ${currencySymbol}${lower.price} 时，模型选择概率由 ${formatPercent(midpoint.purchase_rate)} 变为 ${formatPercent(lower.purchase_rate)}`,
     });
   }
 
