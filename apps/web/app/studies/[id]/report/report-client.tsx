@@ -8,6 +8,7 @@ import {
 import { AlertTriangle, Download, Share2, MapPin, ShoppingBag } from "lucide-react";
 import { Card } from "@/components/ui";
 import { Locale, useLocale } from "@/lib/i18n";
+import { trData, translateLimitationReason, translateWarning } from "@/lib/report-i18n";
 import { cn, formatPercent } from "@/lib/utils";
 import {
   THAILAND_BOUNDARY_SOURCE,
@@ -17,14 +18,14 @@ import {
   THAILAND_PROVINCE_PATH,
 } from "@/lib/thailand-boundary";
 
-const COUNTRY_NAME_MAP: Record<string, string> = {
-  TH: "泰国",
+const COUNTRY_NAME_I18N: Record<string, Record<Locale, string>> = {
+  TH: { en: "Thailand", th: "ประเทศไทย", zh: "泰国" },
 };
 
 interface ReportData {
   study_name: string;
   study_type?: string;
-  country_code?: "TH" | "MY" | "ID" | "VN" | "PH" | "SG" | string;
+  country_code?: string;
   country_name?: string;
   currency_code?: string;
   currency_symbol?: string;
@@ -382,7 +383,7 @@ interface ReportData {
 }
 
 const EMPTY_REPORT: ReportData = {
-  study_name: "正在加载报告",
+  study_name: "Loading…",
   run_id: "—",
   world_model_version: "—",
   simulation_model_version: "—",
@@ -432,324 +433,539 @@ const SECTION_LABELS_I18N: Record<typeof SECTIONS[number], Record<Locale, string
   methodology: { en: "Lineage & Appendix", th: "แหล่งข้อมูลและภาคผนวก", zh: "数据血缘与附录" },
 };
 
-function reportTerms(data: ReportData) {
+function reportTerms(data: ReportData, locale: Locale) {
   const venue = ["VENUE_STUDY", "SITE_COMPARISON", "OPERATING_SCENARIO"].includes(data.study_type ?? "");
   const creative = data.study_type === "CREATIVE_TEST";
+  if (locale === "en") {
+    return {
+      intent: venue ? "Visit Propensity" : creative ? "Action Propensity" : "Choice Probability",
+      probability: venue ? "Model Visit Probability" : creative ? "Model Action Probability" : "Model Choice Probability",
+      scenario: venue ? "Venue & Operating Counterfactuals" : creative ? "Stimulus Framing Counterfactuals" : "Product & Pricing Counterfactuals",
+      channel: venue ? "Visit-Acquisition Channel Affinity" : creative ? "Exposure Channel Affinity" : "Distribution Channel Affinity",
+      relative: venue ? "Relative Visit Index" : creative ? "Relative Action Index" : "Relative Choice Index",
+    };
+  }
+  if (locale === "th") {
+    return {
+      intent: venue ? "แนวโน้มการเข้าใช้บริการ" : creative ? "แนวโน้มการตอบสนอง" : "ความน่าจะเป็นในการเลือกซื้อ",
+      probability: venue ? "ความน่าจะเป็นเข้าร้านตามแบบจำลอง" : creative ? "ความน่าจะเป็นตอบสนองตามแบบจำลอง" : "ความน่าจะเป็นเลือกซื้อตามแบบจำลอง",
+      scenario: venue ? "การเปรียบเทียบสถานการณ์หน้าร้านและการดำเนินงาน" : creative ? "การเปรียบเทียบชุดสื่อสิ่งเร้า" : "การเปรียบเทียบสถานการณ์สินค้าและระดับราคา",
+      channel: venue ? "ดัชนีความเหมาะสมของช่องทางดึงลูกค้าเข้าร้าน" : creative ? "ดัชนีความเหมาะสมของช่องทางสื่อสาร" : "ดัชนีความเหมาะสมของช่องทางจัดจำหน่าย",
+      relative: venue ? "ดัชนีการเข้าร้านสัมพัทธ์" : creative ? "ดัชนีการตอบสนองสัมพัทธ์" : "ดัชนีการเลือกซื้อสัมพัทธ์",
+    };
+  }
   return {
-    intent: venue ? "到店意向率" : creative ? "行动倾向率" : "购买意向率",
-    probability: venue ? "模型到店概率" : creative ? "模型行动概率" : "模型购买概率",
-    scenario: venue ? "门店与经营情景对比" : creative ? "广告素材情景对比" : "产品与定价情景对比",
-    channel: venue ? "获客渠道适配度评级" : creative ? "投放渠道适配度评级" : "销售渠道适配度评级",
-    relative: venue ? "相对到店指数" : creative ? "相对行动指数" : "相对购买指数",
+    intent: venue ? "到店意向率" : creative ? "行动倾向率" : "选择意向率",
+    probability: venue ? "模型到店概率" : creative ? "模型行动概率" : "模型选择概率",
+    scenario: venue ? "门店与经营反事实情景对比" : creative ? "传播刺激反事实情景对比" : "产品与定价反事实情景对比",
+    channel: venue ? "获客渠道适配度指数" : creative ? "触达渠道适配度指数" : "分发渠道适配度指数",
+    relative: venue ? "相对到店指数" : creative ? "相对行动指数" : "相对选择指数",
   };
 }
 
-const SENTIMENT_STYLE: Record<string, { tagClass: string; label: string }> = {
-  positive: { tagClass: "tag-positive", label: "积极" },
-  neutral: { tagClass: "tag-neutral", label: "中立" },
-  negative: { tagClass: "tag-negative", label: "消极" },
-};
-
-const CALIBRATION_LABELS: Record<string, string> = {
-  prior_only: "仅工程先验",
-  official_macro_population_with_localized_choice_priors: "官方宏观统计校准 · 本地化先验",
-  official_macro_population_with_transferred_choice_priors: "官方宏观统计校准 · 迁移先验",
-  official_macro_calibrated_choice_prior: "官方宏观统计校准 · 先验模型",
-  customer_override_unvalidated: "客户数据覆盖；尚未回测",
-  observed_choice_fit_unvalidated: "真实选择数据拟合；尚未回测",
-  platform_category_benchmark_unvalidated:
-    "平台去标识化品类基准；尚未回测",
-  validated: "已完成历史回测",
-  unknown: "未知",
+const SENTIMENT_STYLE: Record<string, { tagClass: string; label: Record<Locale, string> }> = {
+  positive: { tagClass: "tag-positive", label: { en: "Positive", th: "เชิงบวก", zh: "积极" } },
+  neutral: { tagClass: "tag-neutral", label: { en: "Neutral", th: "เป็นกลาง", zh: "中立" } },
+  negative: { tagClass: "tag-negative", label: { en: "Negative", th: "เชิงลบ", zh: "消极" } },
 };
 
 function calibrationLabel(
+  locale: Locale,
   status?: string,
   countryCode?: string,
-  calibrationScope?: {
-    choice_coefficients?: string;
-    behavioral_traits?: string;
-  }
+  calibrationScope?: { choice_coefficients?: string; behavioral_traits?: string },
 ) {
   const code = (countryCode || "TH").toUpperCase();
-  const name = COUNTRY_NAME_MAP[code] || "目标市场";
+  const cName = COUNTRY_NAME_I18N[code]?.[locale] || "Thailand";
+  const isLocalized =
+    calibrationScope?.choice_coefficients === "localized_expert_prior" ||
+    status === "official_macro_population_with_localized_choice_priors" ||
+    status === "official_macro_calibrated_choice_prior";
 
-  if (calibrationScope?.choice_coefficients === "localized_expert_prior") {
-    return `${name}官方宏观校准 · 本地化先验`;
+  if (locale === "en") {
+    if (status === "validated") return `${cName} Empirically Backtested`;
+    if (status === "observed_choice_fit_unvalidated") return `${cName} Observed-Choice Fitted (Pending Holdout)`;
+    return isLocalized
+      ? `${cName} Official NSO Macro Calibration · Localized Choice Priors`
+      : `${cName} Official Macro Calibration · Transferred Choice Priors`;
   }
-  if (calibrationScope?.choice_coefficients === "unvalidated_cross_market_prior") {
-    return `${name}官方宏观校准 · 迁移先验`;
+  if (locale === "th") {
+    if (status === "validated") return `${cName} ผ่านการทดสอบย้อนหลังเชิงประจักษ์แล้ว`;
+    if (status === "observed_choice_fit_unvalidated") return `${cName} ประมาณค่าจากข้อมูลเลือกจริง (รอทดสอบนอกกลุ่มตัวอย่าง)`;
+    return isLocalized
+      ? `ปรับเทียบสถิติมหภาค NSO ${cName} · พารามิเตอร์พฤติกรรมเฉพาะพื้นที่`
+      : `ปรับเทียบสถิติมหภาค ${cName} · พารามิเตอร์เทียบเคียงข้ามตลาด`;
   }
-  if (status === "official_macro_population_with_localized_choice_priors") {
-    return `${name}官方宏观校准 · 本地化先验`;
-  }
-  if (status === "official_macro_population_with_transferred_choice_priors") {
-    return `${name}官方宏观校准 · 迁移先验`;
-  }
-
-  const value = status ?? "unknown";
-  return CALIBRATION_LABELS[value] ?? value;
+  if (status === "validated") return `${cName}已完成历史回测`;
+  if (status === "observed_choice_fit_unvalidated") return `${cName}真实选择数据拟合（待样本外回测）`;
+  return isLocalized
+    ? `${cName}官方宏观校准 · 本地化专家先验`
+    : `${cName}官方宏观校准 · 迁移先验`;
 }
 
-const FUNNEL_COPY: Record<string, Record<string, { label: string; description: string }>> = {
-  product: {
-    eligible: { label: "符合品类条件的目标人群", description: "根据品类资格规则筛出的潜在消费者" },
-    aware: { label: "已注意到产品", description: "在设定曝光条件下知道或注意到该产品" },
-    understood: { label: "已理解产品卖点", description: "能够理解主要功能、价格和核心价值" },
-    searched: { label: "已完成必要信息搜集", description: "结合主动检索和被动接触，取得足够信息继续决策" },
-    compared: { label: "已比较产品与替代方案", description: "比较价格、功能、竞品和不购买方案" },
-    trusted: { label: "已建立品牌与保障信任", description: "评价、品牌、保修和退货信息达到个人信任门槛" },
-    checkout: { label: "已跨过购买摩擦", description: "跨过预算、支付、配送和退货顾虑" },
-    considered: { label: "已纳入购买考虑", description: "愿意把该产品与竞品及“不购买”方案一起比较" },
-    purchased: { label: "预计选择购买", description: "选择模型中最终选择本产品的期望人数" },
-    repeated: { label: "购买后预计复购", description: "预计购买者中具有再次购买倾向的人数" },
-    referred: { label: "购买后预计推荐", description: "预计购买者中愿意分享或推荐的人数" },
+const FUNNEL_COPY: Record<
+  Locale,
+  Record<string, Record<string, { label: string; description: string }>>
+> = {
+  en: {
+    product: {
+      eligible: { label: "Category-Eligible Stratum", description: "Synthetic households satisfying category eligibility priors" },
+      aware: { label: "Product Awareness", description: "Agents reached under baseline exposure parameters" },
+      understood: { label: "Value Comprehension", description: "Agents comprehending core attributes, price P, and utility claims" },
+      searched: { label: "Information Acquisition", description: "Agents completing active/passive specification lookup" },
+      compared: { label: "Choice-Set Comparison", description: "Agents evaluating focal product against competitors & outside option" },
+      trusted: { label: "Trust Threshold Cleared", description: "Brand, review, and warranty signals exceed agent trust threshold" },
+      checkout: { label: "Transaction Friction Cleared", description: "Payment, shipping, and budget constraints satisfied" },
+      considered: { label: "Active Consideration Set", description: "Agents retaining focal product inside final MNL evaluation set" },
+      purchased: { label: "Expected Choice Selection", description: "Expected synthetic agents selecting focal product in MNL utility draw" },
+      repeated: { label: "Post-Choice Repeat Propensity", description: "Expected choosers exhibiting repeat purchase propensity" },
+      referred: { label: "Post-Choice Referral Propensity", description: "Expected choosers exhibiting peer word-of-mouth propensity" },
+    },
+    venue: {
+      eligible: { label: "Catchment-Eligible Stratum", description: "Synthetic residents matching venue category and expenditure tier" },
+      aware: { label: "Venue Awareness", description: "Agents aware of venue under local discovery assumptions" },
+      understood: { label: "Occasion Fit", description: "Venue concept aligns with dining, cafe, or retail occasion" },
+      searched: { label: "Location & Review Lookup", description: "Agents checking distance, average check, and ratings" },
+      compared: { label: "Alternative Venue Comparison", description: "Evaluated against nearby venues and stay-at-home option" },
+      trusted: { label: "Service Trust Cleared", description: "Ratings and concept signals clear personal quality threshold" },
+      checkout: { label: "Travel & Check Friction Cleared", description: "Travel time, parking, and ticket size constraints met" },
+      considered: { label: "Visit Consideration Set", description: "Agents retaining venue in active visit choice set" },
+      purchased: { label: "Expected Venue Visit", description: "Expected agents choosing to visit under MNL utility model" },
+      repeated: { label: "Repeat Visit Propensity", description: "Expected visitors inclined to return" },
+      referred: { label: "Peer Recommendation Propensity", description: "Expected visitors inclined to recommend venue" },
+    },
+    creative: {
+      eligible: { label: "Target Audience Stratum", description: "Synthetic cohort matching communication targeting rules" },
+      aware: { label: "Stimulus Attention", description: "Agents attending to the visual/copy stimulus" },
+      understood: { label: "Message Comprehension", description: "Agents accurately decoding core value claim" },
+      searched: { label: "Follow-Up Inquiry", description: "Agents seeking supplementary product information" },
+      compared: { label: "Claim Evaluation", description: "Comparing stimulus claim against alternatives" },
+      trusted: { label: "Credibility Threshold", description: "Stimulus proof clears skepticism threshold" },
+      checkout: { label: "Action Friction Cleared", description: "Click, inquiry, or purchase hesitation overcome" },
+      considered: { label: "Action Consideration", description: "Agents inclined to evaluate promoted offer" },
+      purchased: { label: "Expected Target Action", description: "Expected agents executing target conversion action" },
+      repeated: { label: "Sustained Engagement", description: "Expected actors maintaining follow-on engagement" },
+      referred: { label: "Stimulus Sharing Propensity", description: "Expected actors sharing or forwarding stimulus" },
+    },
   },
-  venue: {
-    eligible: { label: "符合门店条件的目标客群", description: "根据门店类型、区域和消费能力筛出的潜在顾客" },
-    aware: { label: "已注意到门店", description: "在设定获客条件下知道或注意到该门店" },
-    understood: { label: "符合消费场景", description: "门店定位与消费者的用餐、休闲或购物场景相符" },
-    searched: { label: "已完成必要信息搜集", description: "取得位置、价格、评价和营业信息" },
-    compared: { label: "已比较门店与替代方案", description: "与其他门店及不出行方案进行比较" },
-    trusted: { label: "已建立到店信任", description: "评价、品牌和服务保障达到个人信任门槛" },
-    checkout: { label: "已跨过到店摩擦", description: "跨过时间、交通、停车和预算顾虑" },
-    considered: { label: "已纳入到店考虑", description: "愿意把该门店与其他去处及“不出行”方案一起比较" },
-    purchased: { label: "预计到店", description: "选择模型中最终选择到店的期望人数" },
-    repeated: { label: "到店后预计再访", description: "预计到店顾客中具有再次到店倾向的人数" },
-    referred: { label: "到店后预计推荐", description: "预计到店顾客中愿意分享或推荐的人数" },
+  th: {
+    product: {
+      eligible: { label: "ประชากรที่เข้าเกณฑ์หมวดหมู่", description: "ตัวแทนครัวเรือนสังเคราะห์ที่ผ่านเกณฑ์คุณสมบัติของสินค้า" },
+      aware: { label: "การรับรู้สินค้า (Awareness)", description: "ตัวแทนที่รับรู้ถึงสินค้าภายใต้เงื่อนไขการเปิดรับสื่อตั้งต้น" },
+      understood: { label: "ความเข้าใจคุณค่าสินค้า", description: "เข้าใจฟังก์ชันหลัก ระดับราคา P และจุดเด่นของสินค้า" },
+      searched: { label: "การสืบค้นข้อมูลประกอบ", description: "รวบรวมข้อมูลรายละเอียดและรีวิวเพียงพอต่อการประเมิน" },
+      compared: { label: "การเปรียบเทียบชุดทางเลือก", description: "เปรียบเทียบราคาและคุณภาพกับคู่แข่งและทางเลือกไม่ซื้อ" },
+      trusted: { label: "ผ่านเกณฑ์ความเชื่อมั่น", description: "คะแนนรีวิว การรับประกัน และความน่าเชื่อถือผ่านเกณฑ์ส่วนบุคคล" },
+      checkout: { label: "ก้าวข้ามแรงเสียดทานการซื้อ", description: "ยอมรับเงื่อนไขงบประมาณ การชำระเงิน และการจัดส่ง" },
+      considered: { label: "กลุ่มที่รับไว้พิจารณา (Consideration)", description: "นำสินค้าเป้าหมายเข้าสู่ชุดตัดสินใจเลือกขั้นสุดท้าย" },
+      purchased: { label: "คาดการณ์การตัดสินใจเลือกซื้อ", description: "จำนวนคาดหมายของผู้บริโภคที่เลือกสินค้านี้ในสมการ MNL" },
+      repeated: { label: "แนวโน้มการซื้อซ้ำ", description: "ผู้ที่เลือกซื้อซึ่งมีแนวโน้มกลับมาซื้อซ้ำในรอบถัดไป" },
+      referred: { label: "แนวโน้มการบอกต่อ", description: "ผู้ที่เลือกซื้อซึ่งมีแนวโน้มแนะนำหรือแชร์ต่อให้ผู้อื่น" },
+    },
+    venue: {
+      eligible: { label: "ประชากรกลุ่มเป้าหมายในพื้นที่", description: "ผู้บริโภคที่สอดคล้องกับประเภทร้านและระดับกำลังซื้อ" },
+      aware: { label: "การรับรู้หน้าร้าน", description: "รับรู้การมีอยู่ของร้านภายใต้เงื่อนไขการค้นหาในพื้นที่" },
+      understood: { label: "สอดคล้องกับโอกาสการใช้บริการ", description: "แนวคิดร้านตรงกับความต้องการมื้ออาหาร คาเฟ่ หรือการซื้อสินค้า" },
+      searched: { label: "ตรวจสอบพิกัดและรีวิว", description: "รับทราบที่ตั้ง ราคาต่อบิล และเวลาเปิดทำการ" },
+      compared: { label: "เปรียบเทียบกับร้านทางเลือกอื่น", description: "เปรียบเทียบกับคู่แข่งในย่านและทางเลือกไม่ออกเดินทาง" },
+      trusted: { label: "ผ่านเกณฑ์ความไว้วางใจ", description: "ภาพลักษณ์และรีวิวผ่านเกณฑ์ความเชื่อมั่น" },
+      checkout: { label: "ก้าวข้ามอุปสรรคการเดินทาง", description: "ยอมรับระยะทาง ที่จอดรถ และระดับราคาต่อบิล" },
+      considered: { label: "รับไว้พิจารณาเข้าใช้บริการ", description: "นำร้านเข้าสู่ชุดตัวเลือกในการตัดสินใจเดินทาง" },
+      purchased: { label: "คาดการณ์การเข้าใช้บริการ", description: "จำนวนคาดหมายของผู้ที่ตัดสินใจเข้าร้านตามสมการ MNL" },
+      repeated: { label: "แนวโน้มการกลับมาซ้ำ", description: "ผู้เข้าใช้บริการที่มีแนวโน้มกลับมาอีกครั้ง" },
+      referred: { label: "แนวโน้มการแนะนำต่อ", description: "ผู้เข้าใช้บริการที่มีแนวโน้มบอกต่อคนใกล้ชิด" },
+    },
+    creative: {
+      eligible: { label: "กลุ่มผู้รับสารเป้าหมาย", description: "ประชากรสังเคราะห์ที่ตรงตามเงื่อนไขกลุ่มเป้าหมายของสื่อ" },
+      aware: { label: "การเข้าถึงและดึงดูดความสนใจ", description: "สังเกตเห็นสื่อสิ่งเร้าภายใต้เงื่อนไขช่องทางที่กำหนด" },
+      understood: { label: "ความเข้าใจสาระสำคัญ", description: "ตีความข้อเสนอและคุณค่าหลักในสื่อได้อย่างถูกต้อง" },
+      searched: { label: "การค้นหาข้อมูลเพิ่มเติม", description: "สืบค้นรายละเอียดต่อยอดหลังจากเห็นสื่อ" },
+      compared: { label: "เปรียบเทียบข้อเสนอกับทางเลือกอื่น", description: "ประเมินความน่าสนใจเทียบกับคู่แข่งในตลาด" },
+      trusted: { label: "เกิดความเชื่อถือในเนื้อหา", description: "หลักฐานในสื่อผ่านเกณฑ์ความน่าเชื่อถือ" },
+      checkout: { label: "ลดความลังเลในการตอบสนอง", description: "ก้าวข้ามอุปสรรคในการคลิกหรือสอบถาม" },
+      considered: { label: "เกิดความตั้งใจพิจารณา", description: "พร้อมพิจารณาข้อเสนอที่สื่อสาร" },
+      purchased: { label: "คาดการณ์การตอบสนองเป้าหมาย", description: "จำนวนคาดหมายของผู้ที่ดำเนินการตามเป้าหมายของสื่อ" },
+      repeated: { label: "การติดตามต่อเนื่อง", description: "ผู้ที่มีแนวโน้มมีส่วนร่วมต่อเนื่องในระยะถัดไป" },
+      referred: { label: "แนวโน้มการแชร์สื่อต่อ", description: "ผู้ที่มีแนวโน้มส่งต่อข้อมูลให้ผู้อื่น" },
+    },
   },
-  creative: {
-    eligible: { label: "符合投放条件的目标受众", description: "根据广告目标筛出的潜在受众" },
-    aware: { label: "已触达并注意广告", description: "在设定投放条件下看到并注意到广告" },
-    understood: { label: "已理解广告信息", description: "能够理解广告主张、优惠和行动指引" },
-    searched: { label: "已完成必要信息搜集", description: "从广告及公开资料中取得足够信息" },
-    compared: { label: "已比较主张与替代方案", description: "将广告主张与替代产品或不行动进行比较" },
-    trusted: { label: "已形成可信判断", description: "素材证据和品牌信任达到个人门槛" },
-    checkout: { label: "已跨过行动摩擦", description: "跨过点击、咨询、支付或到店顾虑" },
-    considered: { label: "已产生行动考虑", description: "愿意进一步了解、点击或比较广告中的方案" },
-    purchased: { label: "预计采取目标行动", description: "模型中预计点击、咨询或购买的期望人数" },
-    repeated: { label: "预计继续互动", description: "采取行动后仍愿意持续关注或再次互动的人数" },
-    referred: { label: "预计分享广告", description: "采取行动后愿意转发或推荐的人数" },
+  zh: {
+    product: {
+      eligible: { label: "符合品类资格的目标样本", description: "根据品类资格先验筛出的潜在合成消费者" },
+      aware: { label: "商品认知触达", description: "在基准曝光参数下注意到被测商品" },
+      understood: { label: "属性与价值理解", description: "理解主要功能属性、价格变量 P 与核心效用主张" },
+      searched: { label: "信息检索完成", description: "完成必要的主动或被动商品规格核查" },
+      compared: { label: "选择集多方案比较", description: "将被测商品与具名竞品及不购买项进行效用比较" },
+      trusted: { label: "跨过信任门槛", description: "评价、品牌与售后保障信号达到个体信任阈值" },
+      checkout: { label: "跨过交易摩擦", description: "预算约束、支付方式与配送条件满足要求" },
+      considered: { label: "纳入最终考虑集", description: "愿意在最终 MNL 离散选择集中保留被测商品" },
+      purchased: { label: "预计选择采纳", description: "MNL 随机效用模型中最终选择被测商品的期望人数" },
+      repeated: { label: "采纳后预计复购", description: "预计选择者中具备重复购买倾向的期望人数" },
+      referred: { label: "采纳后预计推荐", description: "预计选择者中具备口碑分享倾向的期望人数" },
+    },
+    venue: {
+      eligible: { label: "符合商圈条件的目标样本", description: "根据业态类型、区域与消费能力筛出的潜在顾客" },
+      aware: { label: "点位认知触达", description: "在本地可见性设定下注意到该点位" },
+      understood: { label: "消费场景匹配", description: "点位定位与用餐、休闲或零售场景相符" },
+      searched: { label: "位置与评价核查", description: "获取距离、人均消费与营业时段信息" },
+      compared: { label: "替代去处比较", description: "与周边竞品点位及不出行外部项进行比较" },
+      trusted: { label: "建立服务信任", description: "评价与品质信号达到个体信任门槛" },
+      checkout: { label: "跨过出行与预算摩擦", description: "跨过路网耗时、停车便利度与客单价约束" },
+      considered: { label: "纳入到店考虑集", description: "愿意将该点位保留在出行选择集中" },
+      purchased: { label: "预计选择到店", description: "MNL 选择模型中最终选择到店的期望人数" },
+      repeated: { label: "到店后预计复访", description: "预计到店者中具备再次访问倾向的人数" },
+      referred: { label: "到店后预计推荐", description: "预计到店者中愿意推荐分享的人数" },
+    },
+    creative: {
+      eligible: { label: "符合定向条件的受众样本", description: "按传播定向规则筛出的潜在受众" },
+      aware: { label: "注意刺激素材", description: "在渠道触达条件下注意到视觉或文案刺激" },
+      understood: { label: "核心信息理解", description: "准确理解核心主张、功能与价值表达" },
+      searched: { label: "延伸信息搜集", description: "从刺激物及公开信息中取得足够判断线索" },
+      compared: { label: "主张与替代项比较", description: "将传播主张与替代产品或不行动项比较" },
+      trusted: { label: "形成可信判断", description: "素材证据与品牌信任达到个体阈值" },
+      checkout: { label: "跨过行动摩擦", description: "克服点击、了解或转化顾虑" },
+      considered: { label: "产生行动考虑", description: "愿意进一步评估刺激物所指向的标的" },
+      purchased: { label: "预计执行目标行动", description: "模型中预计完成目标响应动作的期望人数" },
+      repeated: { label: "预计持续互动", description: "采取行动后保持后续关注倾向的人数" },
+      referred: { label: "预计转发分享", description: "采取行动后愿意分享传播的人数" },
+    },
   },
 };
 
-function funnelCopy(data: ReportData, stage: string) {
+function funnelCopy(data: ReportData, stage: string, locale: Locale) {
   const group = ["VENUE_STUDY", "SITE_COMPARISON", "OPERATING_SCENARIO", "RESTAURANT", "CAFE", "BAR", "RETAIL"].includes(data.study_type ?? "")
     ? "venue"
     : data.study_type === "CREATIVE_TEST"
       ? "creative"
       : "product";
-  return FUNNEL_COPY[group][stage] ?? {
+  return FUNNEL_COPY[locale][group][stage] ?? {
     label: stage,
-    description: "本阶段由模型按当前研究条件估计",
+    description:
+      locale === "en"
+        ? "Estimated analytically under current experimental specification"
+        : locale === "th"
+          ? "ประมาณค่าจากสมการภายใต้เงื่อนไขการทดลองปัจจุบัน"
+          : "本阶段由模型按当前实验条件估计",
   };
 }
 
-const CATEGORY_LABELS: Record<string, string> = {
-  PET_WATER_FOUNTAIN: "宠物智能饮水机",
-  GENERAL_CONSUMER_PRODUCT: "通用消费品",
+const CATEGORY_LABELS: Record<string, Record<Locale, string>> = {
+  PET_WATER_FOUNTAIN: { en: "Smart Pet Water Fountain", th: "น้ำพุสัตว์เลี้ยงอัจฉริยะ", zh: "宠物智能饮水机" },
+  GENERAL_CONSUMER_PRODUCT: { en: "General Consumer Product", th: "สินค้าอุปโภคบริโภคทั่วไป", zh: "通用消费品" },
+  GENERIC_CONSUMER_PRODUCT: { en: "General Consumer Product", th: "สินค้าอุปโภคบริโภคทั่วไป", zh: "通用消费品" },
 };
 
-const MODEL_LABELS: Record<string, string> = {
-  mnl_prior: "多项逻辑选择模型（MNL，当前系数为待验证先验）",
-  mnl_with_observed_heterogeneity: "纳入人群差异的多项选择模型",
-  hybrid_journey_mixed_logit: "多阶段消费决策旅程与随机偏好混合模型",
-  mixed_logit: "混合逻辑选择模型（Mixed Logit）",
-  latent_class: "潜在人群分类选择模型（Latent Class）",
-  hierarchical_bayes: "分层贝叶斯联合分析模型",
+const MODEL_LABELS: Record<string, Record<Locale, string>> = {
+  mnl_prior: {
+    en: "Multinomial Logit (MNL, localized prior coefficients)",
+    th: "แบบจำลอง Multinomial Logit (MNL, สัมประสิทธิ์ตั้งต้น)",
+    zh: "多项逻辑离散选择模型（MNL，先验效用系数）",
+  },
+  mnl_with_observed_heterogeneity: {
+    en: "Multinomial Logit with Observed Demographic Heterogeneity",
+    th: "แบบจำลอง Multinomial Logit ที่รวมความแตกต่างของลักษณะประชากร",
+    zh: "纳入可观测人口异质性的多项离散选择模型",
+  },
+  hybrid_journey_mixed_logit: {
+    en: "Multi-Stage Decision Journey & Mixed Logit Random-Taste Model",
+    th: "แบบจำลองลำดับขั้นการตัดสินใจและ Mixed Logit แบบความชอบสุ่ม",
+    zh: "多阶段消费决策旅程与随机偏好混合 Logit 模型",
+  },
+  mixed_logit: {
+    en: "Mixed Logit (Random-Coefficients Discrete Choice)",
+    th: "แบบจำลอง Mixed Logit (สัมประสิทธิ์ความชอบแบบสุ่ม)",
+    zh: "混合逻辑离散选择模型（Mixed Logit）",
+  },
+  latent_class: {
+    en: "Latent-Class Multinomial Choice Model",
+    th: "แบบจำลองการเลือกแบบแบ่งกลุ่มแฝง (Latent Class)",
+    zh: "潜在类别离散选择模型（Latent Class）",
+  },
+  hierarchical_bayes: {
+    en: "Hierarchical Bayes Conjoint Utility Model",
+    th: "แบบจำลองอรรถประโยชน์แบบลำดับชั้นเบย์เซียน (Hierarchical Bayes)",
+    zh: "分层贝叶斯联合效用模型",
+  },
 };
 
-const UNCERTAINTY_LABELS: Record<string, string> = {
-  prior_predictive_p10_p90: "先验预测区间（第 10–90 百分位）",
-  coefficient_prior_uncertainty: "选择系数尚未实证拟合带来的不确定性",
-  observed_population_heterogeneity: "已纳入模型的人群差异",
-  fixed_taste_mnl: "当前模型假定同类人群偏好结构固定",
-  random_taste_heterogeneity: "已模拟个体随机偏好差异",
-  multi_stage_consumer_decision_journey: "已模拟多阶段消费决策旅程",
-  single_stage_choice_journey: "采用基础选择旅程",
-  no_llm_quantitative_effect: "本次大模型信号未参与定量结果",
+const UNCERTAINTY_LABELS: Record<string, Record<Locale, string>> = {
+  prior_predictive_p10_p90: {
+    en: "Prior-Predictive Interval (10th–90th Percentile, P10–P90)",
+    th: "ช่วงคาดการณ์ตั้งต้น (เปอร์เซ็นไทล์ที่ 10–90, P10–P90)",
+    zh: "先验预测区间（第 10–90 百分位，P10–P90）",
+  },
+  coefficient_prior_uncertainty: {
+    en: "Parameter prior dispersion across Monte Carlo draws",
+    th: "ความไม่แน่นอนของค่าพารามิเตอร์ตั้งต้นในการสุ่ม Monte Carlo",
+    zh: "效用系数先验分布不确定性",
+  },
+  observed_population_heterogeneity: {
+    en: "Thailand NSO demographic & household income stratification",
+    th: "ความแตกต่างเชิงโครงสร้างประชากรและรายได้ครัวเรือน NSO",
+    zh: "官方宏观人口与收入分层异质性",
+  },
+  fixed_taste_mnl: {
+    en: "Fixed within-stratum taste structure",
+    th: "โครงสร้างความชอบคงที่ภายในกลุ่มประชากรย่อย",
+    zh: "分层内部固定偏好结构假定",
+  },
+  random_taste_heterogeneity: {
+    en: "Individual-level random taste draws",
+    th: "ความแปรปรวนของรสนิยมระดับบุคคลแบบสุ่ม",
+    zh: "个体级随机偏好扰动",
+  },
+  multi_stage_consumer_decision_journey: {
+    en: "Multi-stage funnel attrition journey",
+    th: "การคัดกรองผ่านลำดับขั้นการตัดสินใจหลายระยะ",
+    zh: "多阶段消费决策漏斗筛选",
+  },
+  single_stage_choice_journey: {
+    en: "Single-stage multinomial utility evaluation",
+    th: "การประเมินอรรถประโยชน์ขั้นตอนเดียว",
+    zh: "单阶段离散选择效用评估",
+  },
+  no_llm_quantitative_effect: {
+    en: "Zero LLM quantitative weight in this run",
+    th: "ไม่มีผลกระทบเชิงปริมาณจาก LLM ในการรันครั้งนี้ (น้ำหนัก = 0)",
+    zh: "本次大模型信号定量权重为 0",
+  },
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  available: "可用",
-  unavailable: "不可用",
-  not_used: "未使用",
-  disabled: "未启用",
-  partial: "部分完成",
-  succeeded: "采集成功",
-  healthy: "运行健康",
-  degraded: "部分渠道降级",
-  inactive: "未启用",
-  not_run: "未运行",
-  not_refreshed: "尚未刷新",
-  passed: "审计通过",
-  attention_required: "需要关注",
-  not_applicable: "本研究不适用",
-  public_only: "仅使用公开资料",
-  public_index_only_no_customer_login: "公开索引，无需客户登录",
-  public_embed_or_provider_no_customer_login: "公开验证或云端数据源，无需客户登录",
-  public_commerce_evidence_no_customer_login: "公开电商证据，无需客户登录",
-  paid_api_access_required: "需要付费官方接口",
-  api_key_and_quota_required: "需要官方接口密钥与额度",
-  mixed_public_and_authorized_data: "公开证据与授权数据并用",
+const STATUS_LABELS: Record<string, Record<Locale, string>> = {
+  available: { en: "Available", th: "พร้อมใช้งาน", zh: "可用" },
+  unavailable: { en: "Not Active", th: "ไม่ได้เปิดใช้งาน", zh: "未启用" },
+  not_used: { en: "Not Used", th: "ไม่ได้ใช้", zh: "未使用" },
+  disabled: { en: "Disabled", th: "ปิดใช้งาน", zh: "未启用" },
+  partial: { en: "Partial", th: "บางส่วน", zh: "部分完成" },
+  succeeded: { en: "Succeeded", th: "สำเร็จ", zh: "采集成功" },
+  fallback: { en: "Prior Fallback", th: "ใช้ค่าตั้งต้นแทน", zh: "回退至先验" },
+  not_supplied: { en: "Not Supplied", th: "ไม่ได้ระบุ", zh: "未提供" },
+  threshold_not_met_or_customer_fit_used: { en: "Prior / Unpooled", th: "ใช้พารามิเตอร์ตั้งต้น", zh: "采用独立先验" },
+  healthy: { en: "Healthy", th: "ปกติ", zh: "运行正常" },
+  degraded: { en: "Degraded", th: "ลดระดับบางส่วน", zh: "部分降级" },
+  inactive: { en: "Inactive", th: "ไม่ทำงาน", zh: "未启用" },
+  not_run: { en: "Not Executed", th: "ไม่ได้รัน", zh: "未运行" },
+  not_refreshed: { en: "Snapshot Pending", th: "รออัปเดต", zh: "尚未刷新" },
+  passed: { en: "Audit Passed", th: "ผ่านการตรวจสอบ", zh: "审计通过" },
+  attention_required: { en: "Review Advised", th: "ควรตรวจสอบ", zh: "需要关注" },
+  not_applicable: { en: "Not Applicable", th: "ไม่เกี่ยวข้อง", zh: "本研究不适用" },
+  public_only: { en: "Public Metadata Only", th: "เฉพาะข้อมูลสาธารณะ", zh: "仅使用公开资料" },
+  customer_authorization_required: { en: "Authorization Required", th: "ต้องได้รับสิทธิ์เข้าถึง", zh: "需授权导出" },
+  customer_authorization_or_provider_required: { en: "Research API / Auth", th: "ต้องใช้ Research API", zh: "需研究接口授权" },
+  paid_api_access_required: { en: "Official API Tier", th: "ต้องใช้ Official API", zh: "需官方接口权限" },
+  api_key_and_quota_required: { en: "API Key & Quota", th: "ต้องใช้คีย์และโควตา API", zh: "需官方接口密钥与配额" },
+  mixed_public_and_authorized_data: { en: "Public + Panel Export", th: "ข้อมูลสาธารณะและพาเนล", zh: "公开证据与面板数据" },
 };
 
-const COLLECTOR_LABELS: Record<string, string> = {
-  "Thailand NSO versioned snapshots": "泰国国家统计局（NSO）版本化数据",
-  "Thailand MOC CPI and consumer confidence": "泰国商务部 CPI 与消费者信心",
-  "Malaysia DOSM versioned snapshots": "马来西亚统计局（DOSM）版本化数据",
-  "Malaysia DOSM state CPI": "马来西亚 DOSM 州级 CPI",
-  "Indonesia BPS versioned snapshots": "印尼中央统计局（BPS）版本化数据",
-  "Indonesia BPS provincial CPI": "印尼 BPS 省级 CPI 与消费支出",
-  "Vietnam GSO versioned snapshots": "越南统计总局（GSO）版本化数据",
-  "Vietnam GSO statistical yearbook CPI": "越南 GSO 统计年鉴 CPI",
-  "Philippines PSA versioned snapshots": "菲律宾统计局（PSA）版本化数据",
-  "Philippines PSA regional CPI": "菲律宾 PSA 大区 CPI 与家庭收支",
-  "Singapore SingStat versioned snapshots": "新加坡统计局（SingStat）版本化数据",
-  "Singapore SingStat resident CPI": "新加坡 SingStat 居民物价指数",
-  "Category competitor public evidence": "品类竞品公开证据",
-  "Open geospatial / POI evidence": "开放地理与周边设施数据",
-  "Structured LLM research": "大模型结构化消费者研究",
-  "Social platform evidence": "社交平台传播证据",
-  "Crawl4AI public page reader": "公开网页深度读取",
-  "Firecrawl multi-query consumer research": "目标市场多主题公开检索",
-  "Gemini Grounding with Google Search": "Google 引用式公开检索",
-  "YouTube public metadata": "YouTube 公开视频资料",
-  "Meta / TikTok public discovery": "Meta / TikTok 公开内容发现",
-  "Lazada / Shopee public commerce evidence": "Shopee / Lazada / Tokopedia 公开电商数据",
+const COLLECTOR_LABELS: Record<string, Record<Locale, string>> = {
+  "Thailand NSO versioned snapshots": {
+    en: "Thailand NSO Versioned Macro Snapshots",
+    th: "ชุดข้อมูลสถิติมหภาคสำนักงานสถิติแห่งชาติ (NSO ไทย)",
+    zh: "泰国国家统计局（NSO）版本化宏观快照",
+  },
+  "Thailand MOC CPI and consumer confidence": {
+    en: "Thailand Ministry of Commerce CPI & Confidence",
+    th: "ดัชนีราคาผู้บริโภค (CPI) และความเชื่อมั่น กระทรวงพาณิชย์ไทย",
+    zh: "泰国商务部（MOC）CPI 与消费者信心指数",
+  },
+  "Category competitor public evidence": {
+    en: "Category Competitor Public Retail Panel",
+    th: "ชุดข้อมูลราคาและคุณลักษณะคู่แข่งสาธารณะในหมวดหมู่",
+    zh: "品类竞品公开零售面板证据",
+  },
+  "Customer observed choice calibration": {
+    en: "Empirical Observed-Choice Calibration (DCE / Logs)",
+    th: "การสอบเทียบจากข้อมูลการตัดสินใจเลือกเชิงประจักษ์",
+    zh: "实测观测选择集拟合校准",
+  },
+  "Pooled platform category calibration": {
+    en: "Pooled De-Identified Category Benchmark",
+    th: "ค่าอ้างอิงระดับหมวดหมู่จากการสังเคราะห์รวม",
+    zh: "去标识化品类聚合基准",
+  },
+  "Open geospatial / POI evidence": {
+    en: "Open Geospatial Street Network, POI & WorldPop Grid",
+    th: "ข้อมูลภูมิสารสนเทศ โครงข่ายถนน สถานที่สำคัญ และ WorldPop",
+    zh: "开放地理路网、周边设施与 WorldPop 网格",
+  },
+  "Structured LLM research": {
+    en: "Bounded LLM Qualitative Weak-Signal Extraction",
+    th: "การสกัดสัญญาณเชิงคุณภาพอย่างมีขอบเขตด้วย LLM",
+    zh: "受限大语言模型结构化弱信号提取",
+  },
+  "Social platform evidence": {
+    en: "Public Social & Diffusion Metadata",
+    th: "ข้อมูลเมตาการแพร่กระจายบนแพลตฟอร์มสาธารณะ",
+    zh: "公开社交传播元数据",
+  },
+  "Crawl4AI public page reader": {
+    en: "Robots-Compliant Public Product Page Reader",
+    th: "ตัวอ่านข้อมูลหน้าเว็บสินค้าสาธารณะตามกฎ robots.txt",
+    zh: "合规公开网页元数据读取器",
+  },
+  "Firecrawl multi-query consumer research": {
+    en: "Multi-Query Thai Consumer Public Search",
+    th: "การสืบค้นข้อมูลสาธารณะหลายหัวข้อภาษาไทย",
+    zh: "多主题泰文公开检索采集器",
+  },
+  "Gemini Grounding with Google Search": {
+    en: "Citation-Grounded Public Web Search",
+    th: "การสืบค้นเว็บสาธารณะพร้อมแหล่งอ้างอิง",
+    zh: "带引用溯源的公开网页检索",
+  },
+  "YouTube public metadata": {
+    en: "YouTube Public Video Metadata",
+    th: "ข้อมูลเมตาวิดีโอสาธารณะบน YouTube",
+    zh: "YouTube 公开视频元数据",
+  },
+  "Meta / TikTok public discovery": {
+    en: "Meta / TikTok Public Content Discovery",
+    th: "การสำรวจเนื้อหาสาธารณะบน Meta / TikTok",
+    zh: "Meta / TikTok 公开内容索引",
+  },
+  "Lazada / Shopee public commerce evidence": {
+    en: "Shopee / Lazada Public Offer Metadata",
+    th: "ข้อมูลเมตาราคาเสนอขายสาธารณะบน Shopee / Lazada",
+    zh: "Shopee / Lazada 公开商品报价元数据",
+  },
 };
 
-const FALLBACK_LABELS: Record<string, string> = {
-  synthetic_region_distribution: "合成区域分布",
-  model_segment_summary: "选择模型人群摘要",
-  disclosed_social_propagation_scenarios: "已披露参数的传播情景",
-  public_search_discovery: "云端公开搜索发现",
-  official_api_key_or_public_url: "官方接口或公开视频网址",
-  public_url_evidence_only: "仅使用公开网页证据",
-  public_product_metadata_only: "仅使用公开商品元数据",
-  public_pages_and_official_public_apis: "公开网页与官方公开接口",
-  search_index_and_official_embed_only: "搜索索引与官方嵌入验证",
-  no_macro_shock_adjustment: "不施加宏观冲击调整",
+const FALLBACK_LABELS: Record<string, Record<Locale, string>> = {
+  versioned_population_prior: { en: "versioned macro population prior", th: "พารามิเตอร์ประชากรตั้งต้นตามเวอร์ชัน", zh: "版本化人口分布先验" },
+  generic_competitor_prior: { en: "generic outside-option competitor prior", th: "พารามิเตอร์คู่แข่งมาตรฐาน", zh: "通用竞争选择集先验" },
+  disclosed_choice_coefficient_prior: { en: "disclosed localized MNL coefficient priors", th: "สัมประสิทธิ์ MNL ตั้งต้นที่เปิดเผยไว้", zh: "已披露的本地化 MNL 系数先验" },
+  customer_or_disclosed_choice_model: { en: "disclosed study-specific MNL priors", th: "แบบจำลองการเลือกตามค่าตั้งต้นที่เปิดเผย", zh: "已披露的专项选择模型先验" },
+  synthetic_region_distribution: { en: "NSO synthetic regional distribution", th: "การกระจายตัวรายภูมิภาคสังเคราะห์ตาม NSO", zh: "NSO 合成区域分布" },
+  model_segment_summary: { en: "deterministic MNL stratum summary", th: "บทสรุปกลุ่มประชากรจากสมการ MNL", zh: "选择模型确定性分群摘要" },
+  disclosed_social_propagation_scenarios: { en: "disclosed dynamic diffusion shock priors", th: "สถานการณ์จำลองการแพร่กระจายตามค่าตั้งต้น", zh: "已披露参数的动态扩散情景" },
+  public_search_discovery: { en: "public search index discovery", th: "ดัชนีการค้นหาสาธารณะ", zh: "公开搜索索引发现" },
+  official_api_key_or_public_url: { en: "official API or public URL metadata", th: "API ทางการหรือ URL สาธารณะ", zh: "官方接口或公开网页元数据" },
+  public_url_evidence_only: { en: "public URL metadata only", th: "เฉพาะข้อมูลจาก URL สาธารณะ", zh: "仅使用公开网页证据" },
+  public_product_metadata_only: { en: "public product listing metadata only", th: "เฉพาะข้อมูลเมตาสินค้าสาธารณะ", zh: "仅使用公开商品元数据" },
+  no_macro_shock_adjustment: { en: "zero macro-shock perturbation", th: "ไม่ปรับค่าผลกระทบมหภาคเพิ่มเติม", zh: "不施加额外宏观冲击扰动" },
 };
 
-const SOURCE_TYPE_LABELS: Record<string, string> = {
-  public_page: "直接公开页面",
-  consumer_public_search: "消费者公开检索线索",
-  youtube_public_metadata: "公开视频资料",
+const SOURCE_TYPE_LABELS: Record<string, Record<Locale, string>> = {
+  public_page: { en: "Direct Public Page", th: "หน้าเว็บสาธารณะโดยตรง", zh: "直接公开页面" },
+  consumer_public_search: { en: "Public Search Evidence", th: "ผลลัพธ์การค้นหาสาธารณะ", zh: "公开检索线索" },
+  youtube_public_metadata: { en: "Public Video Metadata", th: "ข้อมูลเมตาวิดีโอสาธารณะ", zh: "公开视频元数据" },
 };
 
-const PLATFORM_ACCESS_LABELS: Record<string, string> = {
-  restricted_for_commercial_use: "公开市场扫描受平台商业使用规则限制",
-  research_api_not_available_for_general_commercial_market_research: "研究接口不面向一般商业市场研究开放",
-  paid_official_api_required: "需要付费使用官方接口",
-  official_api_with_quota: "可使用官方接口，但受调用额度限制",
-  transaction_and_conversion_not_public: "真实成交量与转化率不是公开数据",
+const PLATFORM_ACCESS_LABELS: Record<string, Record<Locale, string>> = {
+  restricted_for_commercial_use: {
+    en: "Unauthenticated scraping prohibited by platform terms",
+    th: "ข้อกำหนดแพลตฟอร์มไม่อนุญาตให้กวาดข้อมูลสาธารณะโดยไม่ผ่าน API",
+    zh: "平台条款限制非授权公开抓取",
+  },
+  research_api_not_available_for_general_commercial_market_research: {
+    en: "Research API restricted to approved academic / public-interest protocols",
+    th: "Research API จำกัดเฉพาะโครงการวิจัยที่ผ่านการอนุมัติอย่างเป็นทางการ",
+    zh: "研究接口仅面向获批学术协议开放",
+  },
+  paid_official_api_required: {
+    en: "Requires approved official developer API tier",
+    th: "ต้องเข้าถึงผ่านระดับสิทธิ์นักพัฒนาของ Official API",
+    zh: "需通过官方开发者 API 权限读取",
+  },
+  official_api_with_quota: {
+    en: "Accessible via official Data API subject to daily quota",
+    th: "เข้าถึงได้ผ่าน Official Data API ภายใต้โควตารายวัน",
+    zh: "可通过官方接口按配额读取",
+  },
+  transaction_and_conversion_not_public: {
+    en: "Realized unit sales and checkout conversion rates are non-public",
+    th: "ยอดขายจริงและอัตราการแปลงผลไม่ได้เปิดเผยต่อสาธารณะ",
+    zh: "真实成交量与结账转化率非公开数据",
+  },
 };
 
-const ATTRIBUTE_LABELS: Record<string, string> = {
-  quality_score: "品质与可靠性",
-  review_score: "用户评价与口碑证据",
-  convenience_score: "购买与使用便利性",
-  localization_score: "泰国本地化适配度",
+const ATTRIBUTE_LABELS: Record<string, Record<Locale, string>> = {
+  quality_score: { en: "Product Quality & Reliability", th: "คุณภาพและความทนทานของสินค้า", zh: "品质与可靠性" },
+  review_score: { en: "Verified Review & Social Proof", th: "คะแนนรีวิวและหลักฐานจากผู้ใช้จริง", zh: "评价与口碑证据" },
+  convenience_score: { en: "Purchase & Usage Convenience", th: "ความสะดวกในการซื้อและใช้งาน", zh: "购买与使用便利性" },
+  localization_score: { en: "Thailand Context Localization", th: "ความสอดคล้องกับบริบทผู้บริโภคไทย", zh: "泰国本地化适配度" },
 };
 
-const EVIDENCE_BASIS_LABELS: Record<string, string> = {
-  behavioral_prior_not_officially_calibrated: "已披露的行为先验，尚未使用官方品类渗透率或真实购买数据校准",
+const REGION_LABELS: Record<string, Record<Locale, string>> = {
+  "Bangkok Metro": {
+    en: "Bangkok Metropolitan (Bangkok / Nonthaburi / Samut Prakan)",
+    th: "กรุงเทพมหานครและปริมณฑล (กทม. / นนทบุรี / สมุทรปราการ)",
+    zh: "曼谷都市圈（大曼谷 / 暖武里 / 北榄）",
+  },
+  "曼谷都市圈": {
+    en: "Bangkok Metropolitan (Bangkok / Nonthaburi / Samut Prakan)",
+    th: "กรุงเทพมหานครและปริมณฑล",
+    zh: "曼谷都市圈（大曼谷 / 暖武里 / 北榄）",
+  },
+  "East / EEC": {
+    en: "Eastern Economic Corridor — EEC (Chonburi / Pattaya / Rayong)",
+    th: "ภาคตะวันออก / EEC (ชลบุรี / พัทยา / ระยอง)",
+    zh: "东部经济走廊 EEC（春武里 / 芭提雅 / 罗勇）",
+  },
+  "东部经济走廊（EEC）": {
+    en: "Eastern Economic Corridor — EEC",
+    th: "ภาคตะวันออก / EEC",
+    zh: "东部经济走廊 EEC（春武里 / 芭提雅 / 罗勇）",
+  },
+  Central: {
+    en: "Central Plains (Ayutthaya / Samut Sakhon / Nakhon Pathom)",
+    th: "ภาคกลาง (พระนครศรีอยุธยา / สมุทรสาคร / นครปฐม)",
+    zh: "中部地区（大城 / 龙仔厝 / 佛统）",
+  },
+  "中部地区": {
+    en: "Central Plains",
+    th: "ภาคกลาง",
+    zh: "中部地区（大城 / 龙仔厝 / 佛统）",
+  },
+  North: {
+    en: "Northern Region (Chiang Mai / Chiang Rai / Phitsanulok)",
+    th: "ภาคเหนือ (เชียงใหม่ / เชียงราย / พิษณุโลก)",
+    zh: "北部地区（清迈 / 清莱 / 彭世洛）",
+  },
+  "北部地区": {
+    en: "Northern Region",
+    th: "ภาคเหนือ",
+    zh: "北部地区（清迈 / 清莱 / 彭世洛）",
+  },
+  South: {
+    en: "Southern Region (Phuket / Hat Yai / Surat Thani)",
+    th: "ภาคใต้ (ภูเก็ต / หาดใหญ่ / สุราษฎร์ธานี)",
+    zh: "南部地区（普吉岛 / 合艾 / 苏梅岛）",
+  },
+  "南部地区": {
+    en: "Southern Region",
+    th: "ภาคใต้",
+    zh: "南部地区（普吉岛 / 合艾 / 苏梅岛）",
+  },
+  Northeast: {
+    en: "Northeastern / Isan (Khon Kaen / Nakhon Ratchasima / Ubon)",
+    th: "ภาคตะวันออกเฉียงเหนือ / อีสาน (ขอนแก่น / นครราชสีมา / อุบลฯ)",
+    zh: "东北部地区 / 伊森（孔敬 / 呵叻 / 乌汶）",
+  },
+  "东北部地区": {
+    en: "Northeastern / Isan",
+    th: "ภาคตะวันออกเฉียงเหนือ (อีสาน)",
+    zh: "东北部地区 / 伊森（孔敬 / 呵叻 / 乌汶）",
+  },
 };
 
-const REGION_LABELS: Record<string, string> = {
-  "Bangkok Metro": "曼谷都市圈（大曼谷 / 暖武里 / 北榄）",
-  "曼谷都市圈": "曼谷都市圈（大曼谷 / 暖武里 / 北榄）",
-  "East / EEC": "东部经济走廊 EEC（春武里 / 芭提雅 / 罗勇）",
-  "东部经济走廊（EEC）": "东部经济走廊 EEC（春武里 / 芭提雅 / 罗勇）",
-  "东部经济走廊 (EEC)": "东部经济走廊 EEC（春武里 / 芭提雅 / 罗勇）",
-  Central: "中部地区（大城 / 龙仔厝 / 佛统）",
-  "中部地区": "中部地区（大城 / 龙仔厝 / 佛统）",
-  North: "北部地区（清迈 / 清莱 / 彭世洛）",
-  "北部地区": "北部地区（清迈 / 清莱 / 彭世洛）",
-  South: "南部地区（普吉岛 / 合艾 / 苏梅岛）",
-  "南部地区": "南部地区（普吉岛 / 合艾 / 苏梅岛）",
-  Northeast: "东北部地区 / 伊森（孔敬 / 呵叻 / 乌汶）",
-  "东北部地区": "东北部地区 / 伊森（孔敬 / 呵叻 / 乌汶）",
-};
-
-function statusLabel(status?: string) {
-  if (!status) return "未记录";
-  return STATUS_LABELS[status] ?? status;
+function statusLabel(status: string | undefined, locale: Locale) {
+  if (!status) return locale === "en" ? "Unrecorded" : locale === "th" ? "ไม่ระบุ" : "未记录";
+  return STATUS_LABELS[status]?.[locale] ?? status;
 }
 
-function eligibilityLabel(status?: string) {
-  if (status === "behavioral_prior_not_officially_calibrated") {
-    return "行为先验，尚未用官方品类渗透率或真实购买数据校准";
-  }
-  return status || "通用人群假设";
-}
-
-function calibrationClaim(
-  status?: string,
+function calibrationClaimText(
+  locale: Locale,
   claim?: string,
-  countryCode?: string,
-  calibrationScope?: { choice_coefficients?: string }
 ) {
-  if (claim && claim.trim().length > 0) {
-    return claim;
+  if (locale === "en") {
+    if (claim && /^[A-Za-z]/.test(claim.trim())) return claim;
+    return "Thailand regional population, binary sex margins, household-income bands, provincial expenditure multipliers, and household size are calibrated to versioned NSO public aggregates; behavioral traits and discrete-choice utility coefficients remain localized expert priors.";
   }
-  const code = (countryCode || "TH").toUpperCase();
-  const name = COUNTRY_NAME_MAP[code] || "目标市场";
-  const isLocalized =
-    calibrationScope?.choice_coefficients === "localized_expert_prior" ||
-    status === "official_macro_population_with_localized_choice_priors";
-  const priorType = isLocalized ? "本地化专家先验" : "跨市场迁移先验";
-  return `${name}地区人口、家庭收入分位数、各区域收入与支出已使用官方统计局公开汇总数据校准；行为特征和选择效用系数属于待验证的${priorType}。`;
-}
-
-function warningLabel(warning: string, countryCode?: string) {
-  if (warning.includes("aggregate margins") || warning.includes("joint dependencies")) {
-    return "官方输入是汇总统计，而不是逐户微观数据；年龄、收入、地区等变量之间的联合关系由系统合成。";
+  if (locale === "th") {
+    return "โครงสร้างประชากรรายภูมิภาค สัดส่วนเพศ ชั้นรายได้ครัวเรือน รายจ่ายระดับจังหวัด และขนาดครัวเรือนได้รับการปรับเทียบจากข้อมูลสถิติสาธารณะของสำนักงานสถิติแห่งชาติ (NSO ไทย) ส่วนคุณลักษณะเชิงพฤติกรรมและสัมประสิทธิ์อรรถประโยชน์การเลือกเป็นค่าพารามิเตอร์ตั้งต้นของผู้เชี่ยวชาญเฉพาะพื้นที่";
   }
-  if (warning.includes("all ages") || warning.includes("decision population starts at age 18")) {
-    return "官方地区人口占比覆盖全部年龄，而本次消费决策模拟仅纳入 18 岁及以上人群，两者统计口径不同。";
-  }
-  if (warning.includes("binary sex") || warning.includes("non-binary")) {
-    return countryCode === "MY"
-      ? "马来西亚 DOSM 当前人口校准采用公开的男性和女性汇总口径；系统未据此推断性别相关消费行为。"
-      : "泰国国家统计局当前公开口径只提供男性和女性；模型保留的 1% 非二元性别比例属于明确披露的工程假设。";
-  }
-  if (warning.includes("households, not individual wages")) {
-    return "收入与支出数据描述的是家庭整体，不是个人工资；报告中的收入坐标均应按家庭月收入理解。";
-  }
-  if (warning.includes("Behavioral traits") || warning.includes("category engagement")) {
-    return "消费行为特征和品类参与度尚无可直接使用的真实调查数据，目前采用可替换、可追溯的开发先验。";
-  }
-  if (warning.includes("Choice coefficients") || warning.includes("WTP and conversion rates")) {
-    return "选择系数、支付意愿和转化率尚未使用真实订单、选择实验或广告测试数据拟合，因此只能用于方案比较，不能作为销量承诺。";
-  }
-  if (warning.includes("Marketplace page prices") || warning.includes("transaction volume")) {
-    return "电商公开页面只能证明展示价格、评价和卖点，不能证明真实成交量、退款率或转化率。";
-  }
-  if (warning.includes("Forecast intervals") || warning.includes("validated forecast intervals")) {
-    return "当前区间反映模型先验和人群差异，不包含历史预测误差，因此不是经过回测验证的销量置信区间。";
-  }
-  if (warning.includes("competitor model fields") || warning.includes("assumed_fields")) {
-    return "部分竞品属性无法从公开页面确认，系统使用了已披露的字段先验；具体字段可在模型血缘记录中追溯。";
-  }
-  if (warning.includes("pet-ownership") || warning.includes("category sales forecast")) {
-    return "品类目标人群使用尚未校准的养宠行为先验，因此购买概率不能直接解释为该品类的真实销量预测。";
-  }
-  if (warning.includes("LLM weak signals") || warning.includes("zero effect")) {
-    return "本次大模型弱信号不可用或未启用，对任何定量结果的权重为 0；系统没有用固定虚拟人物替代。";
-  }
-  return warning;
-}
-
-function limitationReason(warning: string) {
-  if (warning.includes("LLM weak signals")) return "运行配置：未启用模型密钥";
-  if (warning.includes("microdata") || warning.includes("joint dependencies")) return "数据粒度：只有官方聚合统计";
-  if (warning.includes("all ages") || warning.includes("binary sex") || warning.includes("households")) return "统计口径：官方数据定义不同";
-  if (warning.includes("Behavioral traits") || warning.includes("pet-ownership")) return "缺少真实行为或品类渗透调查";
-  if (warning.includes("Choice coefficients") || warning.includes("Forecast intervals")) return "缺少真实选择、销量与历史回测";
-  if (warning.includes("Marketplace page") || warning.includes("competitor model fields")) return "平台公开数据不包含完整成交与转化";
-  return "证据或验证尚未覆盖";
+  return "泰国各府人口、性别分布、家庭收入分位数、省级收支与户均规模已使用泰国国家统计局（NSO）版本化公开汇总数据校准；行为特征与离散选择效用系数属于待验证的本地化专家先验。";
 }
 
 export function ReportClient({
@@ -774,15 +990,15 @@ export function ReportClient({
     try {
       const url = window.location.href;
       if (navigator.share) {
-        await navigator.share({ title: reportData.study_name, url });
-        setShareStatus("分享面板已打开");
+        await navigator.share({ title: trData(reportData.study_name, locale), url });
+        setShareStatus(locale === "en" ? "Share sheet opened" : locale === "th" ? "เปิดหน้าต่างแชร์แล้ว" : "分享面板已打开");
       } else {
         await navigator.clipboard.writeText(url);
-        setShareStatus("链接已复制");
+        setShareStatus(locale === "en" ? "Report URL copied" : locale === "th" ? "คัดลอกลิงก์รายงานแล้ว" : "报告链接已复制");
       }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      setShareStatus("无法分享，请复制浏览器地址");
+      setShareStatus(locale === "en" ? "Copy URL from address bar" : locale === "th" ? "กรุณาคัดลอกลิงก์จากแถบเบราว์เซอร์" : "请直接复制浏览器地址栏链接");
     }
   };
 
@@ -791,12 +1007,12 @@ export function ReportClient({
       (async () => {
         try {
           const response = await fetch(publicReportUrl);
-          if (!response.ok) throw new Error("样例报告文件不可用");
+          if (!response.ok) throw new Error("Baseline report JSON unavailable");
           const data = await response.json() as ReportData;
-          if (!data.executive_summary) throw new Error("样例报告数据结构不完整");
+          if (!data.executive_summary) throw new Error("Incomplete report schema");
           setReportData(data);
         } catch (error) {
-          setLoadError(error instanceof Error ? error.message : "样例报告加载失败");
+          setLoadError(error instanceof Error ? error.message : "Failed to load baseline report");
         } finally {
           setLoading(false);
         }
@@ -811,16 +1027,16 @@ export function ReportClient({
           if (data && data.executive_summary) {
             setReportData(data);
           } else {
-            throw new Error("报告数据结构不完整");
+            throw new Error("Incomplete report schema");
           }
         } catch (error) {
-          setLoadError(error instanceof Error ? error.message : "报告加载失败");
+          setLoadError(error instanceof Error ? error.message : "Failed to load report");
         } finally {
           setLoading(false);
         }
       })();
     } else {
-      setLoadError("缺少有效的报告编号");
+      setLoadError("Missing valid report identifier");
       setLoading(false);
     }
   }, [reportId, publicReportUrl]);
@@ -829,8 +1045,16 @@ export function ReportClient({
     return (
       <div className="p-8">
         <Card>
-          <div className="eyebrow mb-2">正在读取报告</div>
-          <p className="text-sm text-neutral-300">正在从后端读取本次运行的真实报告数据…</p>
+          <div className="eyebrow mb-2">
+            {locale === "en" ? "Loading Output" : locale === "th" ? "กำลังโหลดรายงาน" : "正在读取报告"}
+          </div>
+          <p className="text-sm text-neutral-300">
+            {locale === "en"
+              ? "Retrieving simulation output and lineage metadata…"
+              : locale === "th"
+                ? "กำลังดึงข้อมูลผลลัพธ์การจำลองและประวัติชุดข้อมูล…"
+                : "正在读取仿真输出与数据血缘记录…"}
+          </p>
         </Card>
       </div>
     );
@@ -840,8 +1064,12 @@ export function ReportClient({
     return (
       <div className="p-8">
         <Card>
-          <div className="eyebrow mb-2">报告暂不可用</div>
-          <h2 className="text-base font-semibold text-white">报告读取失败</h2>
+          <div className="eyebrow mb-2">
+            {locale === "en" ? "Report Unavailable" : locale === "th" ? "ไม่สามารถเปิดรายงานได้" : "报告暂不可用"}
+          </div>
+          <h2 className="text-base font-semibold text-white">
+            {locale === "en" ? "Unable to Load Simulation Report" : locale === "th" ? "โหลดข้อมูลรายงานไม่สำเร็จ" : "报告读取失败"}
+          </h2>
           <p className="text-xs text-neutral-400 mt-2">{loadError}</p>
         </Card>
       </div>
@@ -850,7 +1078,6 @@ export function ReportClient({
 
   return (
     <div className="flex h-full">
-      {/* Section Nav */}
       <aside className="w-56 shrink-0 border-r border-neutral-900 bg-base py-6 sticky top-0 h-screen overflow-y-auto">
         <div className="px-4 mb-4">
           <span className="eyebrow">
@@ -875,7 +1102,6 @@ export function ReportClient({
           ))}
         </nav>
 
-        {/* Metadata info */}
         <div className="mx-3 mt-8 p-3 rounded-xl bg-neutral-950 border border-neutral-900 text-[10px] space-y-2">
           <div>
             <div className="text-neutral-500">
@@ -900,9 +1126,7 @@ export function ReportClient({
         </div>
       </aside>
 
-      {/* Main Content */}
       <main className="flex-1 overflow-y-auto p-8 space-y-8 max-w-5xl">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-neutral-900">
           <div>
             <div className="eyebrow mb-1">
@@ -912,7 +1136,9 @@ export function ReportClient({
                   ? "Thailand Digital Market Twin · รายงานผลการจำลองแบบจำลองการเลือกเชิงไม่ต่อเนื่อง"
                   : "泰国数字市场孪生 · 离散选择仿真实验报告"}
             </div>
-            <h1 className="text-2xl font-semibold text-white tracking-tight">{reportData.study_name}</h1>
+            <h1 className="text-2xl font-semibold text-white tracking-tight">
+              {trData(reportData.study_name, locale)}
+            </h1>
             <p className="text-xs text-neutral-400 font-light mt-1">
               {locale === "en"
                 ? `Synthetic population base N = ${reportData.population_size.toLocaleString()} (Thailand NSO) · Evaluated sample ${(reportData.model_sample_size ?? reportData.population_size).toLocaleString()} · ${reportData.mc_rounds} Monte Carlo draws`
@@ -928,22 +1154,15 @@ export function ReportClient({
                   : "合成消费者个体由官方宏观分布生成，非人类问卷受访者或历史交易订单；人数代表模型加权覆盖规模。"}
             </p>
             <p className="text-[10px] text-neutral-500 font-mono mt-1">
-              {locale === "en"
-                ? `Calibration: Thailand NSO Official Macro + Localized Choice Priors · ${reportData.simulation_model_version}`
-                : locale === "th"
-                  ? `การปรับเทียบ: ข้อมูลมหภาค NSO ประเทศไทย + พารามิเตอร์พฤติกรรมเฉพาะพื้นที่ · ${reportData.simulation_model_version}`
-                  : `校准：${calibrationLabel(reportData.calibration_status, reportData.country_code, reportData.calibration_scope || reportData.model_lineage?.calibration?.calibration_scope)} · ${reportData.simulation_model_version}`}
+              {calibrationLabel(locale, reportData.calibration_status, reportData.country_code, reportData.calibration_scope || reportData.model_lineage?.calibration?.calibration_scope)} · {reportData.simulation_model_version}
             </p>
-            {((reportData.validation_scope?.choice_coefficients === "unvalidated_against_local_transactions") ||
-              (reportData.model_lineage?.calibration?.validation_scope?.choice_coefficients === "unvalidated_against_local_transactions")) && (
-              <p className="text-[10px] text-amber-400/90 font-mono mt-0.5">
-                {locale === "en"
-                  ? "Validation Scope: Choice utility coefficients and behavioral traits are localized expert priors not yet fitted against private transaction microdata; empirical field validation is recommended."
-                  : locale === "th"
-                    ? "ขอบเขตความตรงเชิงประจักษ์: สัมประสิทธิ์อรรถประโยชน์และคุณลักษณะเชิงพฤติกรรมเป็นค่าพารามิเตอร์ตั้งต้นที่ยังไม่ได้สอบเทียบกับข้อมูลธุรกรรมจริง แนะนำให้ทดสอบซ้ำภาคสนาม"
-                    : "实证范围：选择系数与行为特征为本地化专家先验，尚未经本地私有交易流水拟合，正式决策前建议结合试销回测。"}
-              </p>
-            )}
+            <p className="text-[10px] text-amber-400/90 font-mono mt-0.5">
+              {locale === "en"
+                ? "Validation Scope: Choice utility coefficients and behavioral traits are localized expert priors not yet fitted against private transaction microdata; empirical field validation is recommended."
+                : locale === "th"
+                  ? "ขอบเขตความตรงเชิงประจักษ์: สัมประสิทธิ์อรรถประโยชน์และคุณลักษณะเชิงพฤติกรรมเป็นค่าพารามิเตอร์ตั้งต้นที่ยังไม่ได้สอบเทียบกับข้อมูลธุรกรรมจริง แนะนำให้ทดสอบซ้ำภาคสนาม"
+                  : "实证范围：选择系数与行为特征为本地化专家先验，尚未经本地私有交易流水拟合，正式决策前建议结合受控实验回测。"}
+            </p>
             {reportData.model_lineage?.decision_journey?.enabled && (
               <p className="text-[10px] text-cyan-200/70 mt-1">
                 {locale === "en"
@@ -965,56 +1184,87 @@ export function ReportClient({
         </div>
         {shareStatus && <p className="text-[11px] text-neutral-400 -mt-6">{shareStatus}</p>}
 
-        {/* Sections */}
-        {activeSection === "executive_summary" && <ExecutiveSummarySection data={reportData} />}
-        {activeSection === "market_response" && <MarketResponseSection data={reportData} />}
-        {activeSection === "segments" && <SegmentsSection data={reportData} />}
-        {activeSection === "sample_profile" && <SampleProfileSection data={reportData} />}
-        {activeSection === "price_elasticity" && <PriceElasticitySection data={reportData} />}
-        {activeSection === "scenarios" && <ScenariosSection data={reportData} />}
-        {activeSection === "geo" && <GeoAnalysisSection data={reportData} />}
-        {activeSection === "regional" && <RegionalSection data={reportData} />}
-        {activeSection === "channels" && <ChannelsSection data={reportData} />}
-        {activeSection === "social_dynamics" && <SocialDynamicsSection data={reportData} />}
-        {activeSection === "market_intelligence" && <MarketIntelligenceSection data={reportData} />}
-        {activeSection === "visual_evidence" && <VisualEvidenceSection data={reportData} />}
-        {activeSection === "consumer_voices" && <ConsumerVoicesSection data={reportData} />}
-        {activeSection === "sensitivity" && <SensitivitySection data={reportData} />}
-        {activeSection === "methodology" && <MethodologySection data={reportData} />}
+        {activeSection === "executive_summary" && <ExecutiveSummarySection data={reportData} locale={locale} />}
+        {activeSection === "market_response" && <MarketResponseSection data={reportData} locale={locale} />}
+        {activeSection === "segments" && <SegmentsSection data={reportData} locale={locale} />}
+        {activeSection === "sample_profile" && <SampleProfileSection data={reportData} locale={locale} />}
+        {activeSection === "price_elasticity" && <PriceElasticitySection data={reportData} locale={locale} />}
+        {activeSection === "scenarios" && <ScenariosSection data={reportData} locale={locale} />}
+        {activeSection === "geo" && <GeoAnalysisSection data={reportData} locale={locale} />}
+        {activeSection === "regional" && <RegionalSection data={reportData} locale={locale} />}
+        {activeSection === "channels" && <ChannelsSection data={reportData} locale={locale} />}
+        {activeSection === "social_dynamics" && <SocialDynamicsSection data={reportData} locale={locale} />}
+        {activeSection === "market_intelligence" && <MarketIntelligenceSection data={reportData} locale={locale} />}
+        {activeSection === "visual_evidence" && <VisualEvidenceSection data={reportData} locale={locale} />}
+        {activeSection === "consumer_voices" && <ConsumerVoicesSection data={reportData} locale={locale} />}
+        {activeSection === "sensitivity" && <SensitivitySection data={reportData} locale={locale} />}
+        {activeSection === "methodology" && <MethodologySection data={reportData} locale={locale} />}
       </main>
     </div>
   );
 }
 
 // ─────────────────────────────────────────
-// Section Components
+// 1. Executive Summary
 // ─────────────────────────────────────────
-function ExecutiveSummarySection({ data }: { data: ReportData }) {
+function ExecutiveSummarySection({ data, locale }: { data: ReportData; locale: Locale }) {
   const { executive_summary } = data;
+  const L = {
+    en: {
+      eyebrow: "Empirical Simulation Synthesis",
+      heading: "Counterfactual Choice-Model Findings",
+      bestAudience: "Highest-Propensity Stratum",
+      mainBarrier: "Primary Funnel Constraint",
+      bestScenario: "Highest Revenue-Index Scenario",
+      nextEyebrow: "Methodological Validation Roadmap",
+      nextHeading: "Recommended Empirical Verification Steps",
+    },
+    th: {
+      eyebrow: "บทสรุปเชิงประจักษ์จากการจำลอง",
+      heading: "ข้อค้นพบหลักจากแบบจำลองการเลือก (MNL)",
+      bestAudience: "กลุ่มประชากรที่มีแนวโน้มตอบรับสูงสุด",
+      mainBarrier: "ข้อจำกัดหลักในลำดับขั้นการตัดสินใจ",
+      bestScenario: "สถานการณ์จำลองที่ให้ดัชนีรายได้สูงสุด",
+      nextEyebrow: "แนวทางการตรวจสอบความตรงเชิงประจักษ์",
+      nextHeading: "ขั้นตอนการวิจัยและสอบเทียบข้อมูลในลำดับถัดไป",
+    },
+    zh: {
+      eyebrow: "核心实证推演结论",
+      heading: "离散选择反事实评估摘要",
+      bestAudience: "最高采纳倾向分层人群",
+      mainBarrier: "首要漏斗约束与不确定性",
+      bestScenario: "最高收益指数反事实情景",
+      nextEyebrow: "实证回测建议",
+      nextHeading: "后续实证验证与参数拟合路线",
+    },
+  }[locale];
+
   return (
     <div className="space-y-6">
-      {/* Verdict Banner */}
       <Card>
         <div className="flex items-start gap-4">
           <div className="w-8 h-8 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-300 font-bold text-xs shrink-0 mt-0.5">
             ✓
           </div>
           <div>
-            <div className="eyebrow mb-1">核心决策结论</div>
-            <h2 className="text-base font-semibold text-white tracking-tight mb-1">战略落地结论</h2>
-            <p className="text-xs text-neutral-300 font-light leading-relaxed max-w-2xl">{executive_summary.recommendation}</p>
+            <div className="eyebrow mb-1">{L.eyebrow}</div>
+            <h2 className="text-base font-semibold text-white tracking-tight mb-1">{L.heading}</h2>
+            <p className="text-xs text-neutral-300 font-light leading-relaxed max-w-3xl">
+              {trData(executive_summary.recommendation, locale)}
+            </p>
           </div>
         </div>
       </Card>
 
-      {/* Metrics Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {executive_summary.key_metrics.map((m, i) => (
           <Card key={i} className="text-center">
             <div className="text-3xl font-semibold text-white tracking-tight">
               {formatPercent(m.value)}
             </div>
-            <div className="text-xs text-neutral-400 font-light mt-1">{m.label}</div>
+            <div className="text-xs text-neutral-400 font-light mt-1">
+              {trData(m.label, locale)}
+            </div>
             <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
               [{formatPercent(m.ci[0])} – {formatPercent(m.ci[1])}]
             </div>
@@ -1022,24 +1272,22 @@ function ExecutiveSummarySection({ data }: { data: ReportData }) {
         ))}
       </div>
 
-      {/* 3 Key Insights */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <InsightCard title="最佳目标人群" tagClass="tag-positive" content={executive_summary.best_audience} />
-        <InsightCard title="主要阻力与风险" tagClass="tag-negative" content={executive_summary.main_barrier} />
-        <InsightCard title="推荐最优方案" tagClass="tag-neutral" content={executive_summary.best_scenario} />
+        <InsightCard title={L.bestAudience} tagClass="tag-positive" content={trData(executive_summary.best_audience, locale)} />
+        <InsightCard title={L.mainBarrier} tagClass="tag-negative" content={trData(executive_summary.main_barrier, locale)} />
+        <InsightCard title={L.bestScenario} tagClass="tag-neutral" content={trData(executive_summary.best_scenario, locale)} />
       </div>
 
-      {/* Action Plan */}
       <Card>
-        <div className="eyebrow mb-3">优先行动建议</div>
-        <h3 className="text-sm font-semibold text-white mb-4">下一步优先落地路线图</h3>
+        <div className="eyebrow mb-3">{L.nextEyebrow}</div>
+        <h3 className="text-sm font-semibold text-white mb-4">{L.nextHeading}</h3>
         <div className="space-y-3">
           {executive_summary.next_steps.map((step, i) => (
             <div key={i} className="flex items-start gap-3 text-xs text-neutral-300 font-light">
               <span className="w-5 h-5 rounded-full bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[10px] font-mono font-medium text-neutral-300 shrink-0">
                 0{i + 1}
               </span>
-              <span className="pt-0.5 leading-relaxed">{step}</span>
+              <span className="pt-0.5 leading-relaxed">{trData(step, locale)}</span>
             </div>
           ))}
         </div>
@@ -1048,7 +1296,10 @@ function ExecutiveSummarySection({ data }: { data: ReportData }) {
   );
 }
 
-function MarketResponseSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 2. Decision Funnel
+// ─────────────────────────────────────────
+function MarketResponseSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const { funnel } = data;
   const eligibleStage = funnel.find(item => item.stage === "eligible");
   const purchaseStage = funnel.find(item => item.stage === "purchased");
@@ -1062,26 +1313,68 @@ function MarketResponseSection({ data }: { data: ReportData }) {
   );
   const totalPopulation = Math.max(1, data.population_size);
 
+  const L = {
+    en: {
+      eyebrow: "Multi-Stage Attrition Path",
+      heading: "Stage-by-Stage Progression from Eligible Stratum to Choice Selection",
+      intro: `From the total synthetic cohort of N = ${data.population_size.toLocaleString()}, the engine filters the category-eligible stratum and evaluates sequential attrition across awareness, comprehension, consideration, and final MNL selection. Counts represent expected weighted agents, not human survey respondents.`,
+      colStage: "Stage & Operational Definition",
+      colShare: "% of Eligible",
+      colPrev: "Step Retention",
+      start: "Base",
+      unit: "agents",
+      postHeading: "Two Independent Post-Choice Propensities",
+      postSub: "Repeat and referral propensities are evaluated independently conditional on initial choice selection rather than sequentially.",
+      ofChoosers: "of choosers",
+      note: "Methodological Note: Funnel stages identify primary attrition bottlenecks across counterfactuals. Prior to fitting empirical DCE or transaction microdata, counts and shares represent prior-predictive model expectations.",
+    },
+    th: {
+      eyebrow: "ลำดับขั้นการคัดกรองการตัดสินใจ",
+      heading: "การเปลี่ยนแปลงตามลำดับขั้นตั้งแต่ประชากรกลุ่มเป้าหมายจนถึงการเลือกซื้อ",
+      intro: `จากฐานประชากรสังเคราะห์ทั้งหมด N = ${data.population_size.toLocaleString()} ราย ระบบคัดกรองกลุ่มที่เข้าเกณฑ์หมวดหมู่ และคำนวณการส่งต่อผ่านขั้นการรับรู้ ความเข้าใจ การรับไว้พิจารณา และการเลือกขั้นสุดท้ายตามสมการ MNL ตัวเลขแสดงจำนวนคาดหมายเชิงสถิติ ไม่ใช่จำนวนผู้ตอบแบบสอบถามจริง`,
+      colStage: "ขั้นตอนและคำนิยามเชิงปฏิบัติการ",
+      colShare: "สัดส่วนต่อกลุ่มเข้าเกณฑ์",
+      colPrev: "เทียบขั้นตอนก่อนหน้า",
+      start: "จุดเริ่มต้น",
+      unit: "ราย",
+      postHeading: "แนวโน้มผลลัพธ์อิสระ 2 ด้านหลังการตัดสินใจเลือก",
+      postSub: "แนวโน้มการซื้อซ้ำและการบอกต่อคำนวณแยกเป็นอิสระจากกันโดยมีเงื่อนไขว่าผ่านการเลือกซื้อในขั้นแรกแล้ว",
+      ofChoosers: "ของผู้ที่เลือกซื้อ",
+      note: "ข้อควรระวังในการตีความ: ผลลัพธ์นี้เหมาะสำหรับระบุจุดคอขวดที่ผู้บริโภคหลุดออกจากกระบวนการและเปรียบเทียบทางเลือก หากยังไม่ได้สอบเทียบสัมประสิทธิ์กับข้อมูลเลือกจริง ตัวเลขจะถือเป็นค่าคาดหมายตั้งต้นของแบบจำลอง",
+    },
+    zh: {
+      eyebrow: "多阶段消费决策漏斗",
+      heading: "从合格目标样本到最终离散选择的逐层留存",
+      intro: `系统从全部 N = ${data.population_size.toLocaleString()} 名合成消费个体中筛出符合品类资格的目标层，依次计算经注意、理解、纳入考虑集至最终 MNL 选择的期望留存人数（模型加权期望值，非人类受访者人数）。`,
+      colStage: "决策阶段与定义",
+      colShare: "占合格样本比",
+      colPrev: "较上一阶段留存",
+      start: "基准起点",
+      unit: "人",
+      postHeading: "选择采纳后的两项独立倾向指标",
+      postSub: "复购与推荐均以最终选择者为条件独立测算，二者并非“先复购、再推荐”的串联步骤。",
+      ofChoosers: "占最终选择者",
+      note: "实证解读提示：漏斗结构用于识别各反事实情景的主要流失环节。在未接入受控选择实验或微观成交数据拟合前，人数与转化率属于先验预测估计。",
+    },
+  }[locale];
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">消费者转化路径</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">从目标人群到购买 / 到店的逐层变化</h2>
-        <p className="text-xs text-neutral-400 mt-2 leading-relaxed">
-          系统先从全部 {data.population_size.toLocaleString()} 人 AI 模拟消费人群中筛出符合本研究条件的目标人群，
-          再估计他们经过注意、理解、考虑和最终选择的过程。人数为模型折算的期望人数，不是真实受访者数量或实际订单。
-        </p>
+        <div className="eyebrow mb-1">{L.eyebrow}</div>
+        <h2 className="text-base font-semibold text-white tracking-tight">{L.heading}</h2>
+        <p className="text-xs text-neutral-400 mt-2 leading-relaxed">{L.intro}</p>
       </div>
 
       <Card>
         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 pb-2 border-b border-neutral-800 text-[10px] text-neutral-500">
-          <span>阶段与含义</span>
-          <span className="text-right">占目标人群</span>
-          <span className="text-right">较上一步</span>
+          <span>{L.colStage}</span>
+          <span className="text-right">{L.colShare}</span>
+          <span className="text-right">{L.colPrev}</span>
         </div>
         <div className="space-y-4 mt-4">
           {mainStages.map((f, i) => {
-            const copy = funnelCopy(data, f.stage);
+            const copy = funnelCopy(data, f.stage, locale);
             const previous = i === 0 ? null : mainStages[i - 1];
             return (
               <div key={f.stage} className="space-y-1.5">
@@ -1091,11 +1384,11 @@ function MarketResponseSection({ data }: { data: ReportData }) {
                     <div className="text-[10px] text-neutral-500 mt-0.5">{copy.description}</div>
                   </div>
                   <span className="font-mono text-xs text-neutral-200 text-right whitespace-nowrap">
-                    {f.value.toLocaleString()} 人<br />
+                    {f.value.toLocaleString()} {L.unit}<br />
                     <span className="text-[10px] text-neutral-500">{formatPercent(f.value / eligibleBase)}</span>
                   </span>
                   <span className="font-mono text-xs text-neutral-300 text-right whitespace-nowrap min-w-14">
-                    {previous ? formatPercent(f.value / Math.max(1, previous.value)) : "起点"}
+                    {previous ? formatPercent(f.value / Math.max(1, previous.value)) : L.start}
                   </span>
                 </div>
                 <div className="h-2.5 rounded bg-neutral-900 overflow-hidden">
@@ -1112,21 +1405,38 @@ function MarketResponseSection({ data }: { data: ReportData }) {
           })}
         </div>
         <div className="mt-5 pt-4 border-t border-neutral-800 text-[11px] text-neutral-400 leading-relaxed">
-          目标人群占全部 AI 模拟消费人群的 <strong className="text-white">{formatPercent((eligibleStage?.value ?? 0) / totalPopulation)}</strong>；
-          最终选择占全部 AI 模拟消费人群的 <strong className="text-white">{formatPercent((purchaseStage?.value ?? 0) / totalPopulation)}</strong>。
-          “占目标人群”始终以目标人群为分母，“较上一步”才表示相邻阶段的转化率。
+          {locale === "en" ? (
+            <>
+              Eligible stratum share of total synthetic cohort:{" "}
+              <strong className="text-white">{formatPercent((eligibleStage?.value ?? 0) / totalPopulation)}</strong>;{" "}
+              unconditional choice share of total cohort:{" "}
+              <strong className="text-white">{formatPercent((purchaseStage?.value ?? 0) / totalPopulation)}</strong>.
+            </>
+          ) : locale === "th" ? (
+            <>
+              สัดส่วนประชากรกลุ่มเข้าเกณฑ์ต่อประชากรสังเคราะห์ทั้งหมด:{" "}
+              <strong className="text-white">{formatPercent((eligibleStage?.value ?? 0) / totalPopulation)}</strong>{" "}
+              · สัดส่วนผู้เลือกซื้อต่อประชากรสังเคราะห์ทั้งหมด:{" "}
+              <strong className="text-white">{formatPercent((purchaseStage?.value ?? 0) / totalPopulation)}</strong>
+            </>
+          ) : (
+            <>
+              合格目标层占全部合成人口的{" "}
+              <strong className="text-white">{formatPercent((eligibleStage?.value ?? 0) / totalPopulation)}</strong>；
+              最终选择者占全部合成人口的{" "}
+              <strong className="text-white">{formatPercent((purchaseStage?.value ?? 0) / totalPopulation)}</strong>。
+            </>
+          )}
         </div>
       </Card>
 
       {!!postPurchaseStages.length && (
         <div>
-          <h3 className="text-sm font-semibold text-white">购买 / 到店后的两种独立结果</h3>
-          <p className="text-xs text-neutral-500 mt-1">
-            复购与推荐都从最终选择者开始计算，二者相互独立，并不是“先复购、再推荐”的连续步骤。
-          </p>
+          <h3 className="text-sm font-semibold text-white">{L.postHeading}</h3>
+          <p className="text-xs text-neutral-500 mt-1">{L.postSub}</p>
           <div className="grid sm:grid-cols-2 gap-3 mt-3">
             {postPurchaseStages.map(f => {
-              const copy = funnelCopy(data, f.stage);
+              const copy = funnelCopy(data, f.stage, locale);
               return (
                 <Card key={f.stage}>
                   <div className="flex items-start justify-between gap-4">
@@ -1135,9 +1445,11 @@ function MarketResponseSection({ data }: { data: ReportData }) {
                       <p className="text-[10px] text-neutral-500 mt-1 leading-relaxed">{copy.description}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-xl font-semibold text-white">{f.value.toLocaleString()} 人</div>
+                      <div className="text-xl font-semibold text-white">
+                        {f.value.toLocaleString()} {L.unit}
+                      </div>
                       <div className="text-[10px] text-neutral-500 mt-1">
-                        占最终选择者 {formatPercent(f.value / purchaseBase)}
+                        {L.ofChoosers} {formatPercent(f.value / purchaseBase)}
                       </div>
                     </div>
                   </div>
@@ -1151,23 +1463,32 @@ function MarketResponseSection({ data }: { data: ReportData }) {
       <Card className="border-amber-300/20">
         <div className="flex gap-3">
           <AlertTriangle size={16} className="text-amber-200 shrink-0 mt-0.5" />
-          <p className="text-xs text-neutral-400 leading-relaxed">
-            阅读提示：当前结果适合判断“哪一层流失最大”和比较不同方案。若选择系数尚未使用真实订单、选择实验或 A/B 测试回测，
-            则人数和比例属于先验模型估计，不能直接作为销量或客流承诺。
-          </p>
+          <p className="text-xs text-neutral-400 leading-relaxed">{L.note}</p>
         </div>
       </Card>
     </div>
   );
 }
 
-function SegmentsSection({ data }: { data: ReportData }) {
-  const terms = reportTerms(data);
+// ─────────────────────────────────────────
+// 3. Strata Breakdown
+// ─────────────────────────────────────────
+function SegmentsSection({ data, locale }: { data: ReportData; locale: Locale }) {
+  const terms = reportTerms(data, locale);
+  const shareLbl = locale === "en" ? "Share" : locale === "th" ? "สัดส่วน" : "占比";
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">消费者分群</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">细分人群画像与转化表现</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Demographic & Behavioral Strata" : locale === "th" ? "การจำแนกกลุ่มประชากรย่อย" : "消费者分层结构"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Stratum Profiles, Utility Drivers & Choice Probabilities"
+            : locale === "th"
+              ? "คุณลักษณะกลุ่มย่อย ปัจจัยขับเคลื่อน และความน่าจะเป็นในการเลือก"
+              : "各细分人群画像、效用驱动项与选择概率"}
+        </h2>
       </div>
 
       <div className="space-y-3">
@@ -1175,22 +1496,26 @@ function SegmentsSection({ data }: { data: ReportData }) {
           <Card key={i}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <div className="flex items-center gap-3 mb-1">
-                  <span className="font-semibold text-sm text-white">{seg.name}</span>
-                  <span className="text-xs text-neutral-500 font-mono">占比 {formatPercent(seg.size)}</span>
+                <div className="flex items-center gap-3 mb-1 flex-wrap">
+                  <span className="font-semibold text-sm text-white">
+                    {trData(seg.name, locale)}
+                  </span>
+                  <span className="text-xs text-neutral-500 font-mono">
+                    {shareLbl} {formatPercent(seg.size)}
+                  </span>
                   {seg.preferred_channel && (
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-neutral-900 text-neutral-400 border border-neutral-800">
-                      {seg.preferred_channel}
+                      {trData(seg.preferred_channel, locale)}
                     </span>
                   )}
                 </div>
                 {seg.drivers.length > 0 && (
                   <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 tag-label">
                     {seg.drivers.map(d => (
-                      <span key={d} className="tag-positive">+ {d}</span>
+                      <span key={d} className="tag-positive">+ {trData(d, locale)}</span>
                     ))}
                     {seg.barriers.map(b => (
-                      <span key={b} className="tag-negative">− {b}</span>
+                      <span key={b} className="tag-negative">− {trData(b, locale)}</span>
                     ))}
                   </div>
                 )}
@@ -1208,9 +1533,12 @@ function SegmentsSection({ data }: { data: ReportData }) {
   );
 }
 
-function PriceElasticitySection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 4. Price Elasticity
+// ─────────────────────────────────────────
+function PriceElasticitySection({ data, locale }: { data: ReportData; locale: Locale }) {
   const elasticity = data.price_elasticity || [];
-  const terms = reportTerms(data);
+  const terms = reportTerms(data, locale);
   const currencyCode = data.currency_code ?? "THB";
 
   const rates = elasticity.map(e => Number(e.purchase_rate) * (Number(e.purchase_rate) <= 1 ? 100 : 1));
@@ -1225,11 +1553,34 @@ function PriceElasticitySection({ data }: { data: ReportData }) {
     purchase_rate_pct: Number(e.purchase_rate) <= 1 ? Number(e.purchase_rate) * 100 : Number(e.purchase_rate),
   }));
 
+  const xLabel =
+    locale === "en"
+      ? `Price Variable P (${currencyCode})`
+      : locale === "th"
+        ? `ตัวแปรราคา P (${currencyCode})`
+        : `商品价格自变量 P（${currencyCode}）`;
+  const revLabel =
+    locale === "en"
+      ? "Relative Revenue Index (Baseline = 100)"
+      : locale === "th"
+        ? "ดัชนีรายได้สัมพัทธ์ (กรณีฐาน = 100)"
+        : "相对收益指数 (基准=100)";
+  const revSeries =
+    locale === "en" ? "Relative Revenue Index" : locale === "th" ? "ดัชนีรายได้สัมพัทธ์" : "相对收益指数";
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">需求与定价关系</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">价格 / 客单价响应曲线</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Demand & Price Elasticity" : locale === "th" ? "อุปสงค์และความยืดหยุ่นต่อราคา" : "需求与价格响应关系"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "MNL Choice Share & Relative Revenue Response Curve"
+            : locale === "th"
+              ? "เส้นการตอบสนองอัตราการเลือกซื้อและดัชนีรายได้ต่อระดับราคา"
+              : "价格自变量响应曲线与相对收益指数"}
+        </h2>
       </div>
 
       <Card>
@@ -1237,7 +1588,7 @@ function PriceElasticitySection({ data }: { data: ReportData }) {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 10, right: 25, left: 10, bottom: 15 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#242424" />
-              <XAxis dataKey="price" tick={{ fill: "#86868b", fontSize: 11 }} label={{ value: `商品价格自变量 P（${currencyCode}）`, position: "insideBottom", offset: -8, fill: "#86868b", fontSize: 10 }} />
+              <XAxis dataKey="price" tick={{ fill: "#86868b", fontSize: 11 }} label={{ value: xLabel, position: "insideBottom", offset: -8, fill: "#86868b", fontSize: 10 }} />
               <YAxis
                 yAxisId="left"
                 orientation="left"
@@ -1252,17 +1603,17 @@ function PriceElasticitySection({ data }: { data: ReportData }) {
                 domain={[minRev, maxRev]}
                 tick={{ fill: "#5dd8c1", fontSize: 10 }}
                 tickFormatter={v => `${Math.round(Number(v))}`}
-                label={{ value: "相对收入指数 (基准=100)", angle: 90, position: "insideRight", offset: -5, fill: "#5dd8c1", fontSize: 10 }}
+                label={{ value: revLabel, angle: 90, position: "insideRight", offset: -5, fill: "#5dd8c1", fontSize: 10 }}
               />
               <Tooltip contentStyle={{ background: "#131313", border: "1px solid #242424", borderRadius: 8, color: "#f5f5f7", fontSize: 12 }} formatter={(value, name) => name === terms.intent ? [`${Number(value).toFixed(1)}%`, name] : [`${Number(value).toFixed(1)}`, name]} />
               <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
               <Line yAxisId="left" type="monotone" dataKey="purchase_rate_pct" name={terms.intent} stroke="#6ba0ff" strokeWidth={2.5} dot={{ r: 4, fill: "#6ba0ff" }} />
-              <Line yAxisId="right" type="monotone" dataKey="revenue_idx" name="相对收入指数" stroke="#5dd8c1" strokeWidth={2.5} strokeDasharray="4 4" dot={{ r: 4, fill: "#5dd8c1" }} />
+              <Line yAxisId="right" type="monotone" dataKey="revenue_idx" name={revSeries} stroke="#5dd8c1" strokeWidth={2.5} strokeDasharray="4 4" dot={{ r: 4, fill: "#5dd8c1" }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
 
-        <div className="mt-4 grid grid-cols-5 gap-2 text-center">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
           {elasticity.map((e, i) => (
             <div key={i} className="p-2.5 rounded-lg bg-black border border-neutral-900">
               <div className="text-[10px] text-neutral-500 font-mono">{currencyCode} {e.price}</div>
@@ -1275,8 +1626,11 @@ function PriceElasticitySection({ data }: { data: ReportData }) {
   );
 }
 
-function ScenariosSection({ data }: { data: ReportData }) {
-  const terms = reportTerms(data);
+// ─────────────────────────────────────────
+// 5. Counterfactual Scenarios
+// ─────────────────────────────────────────
+function ScenariosSection({ data, locale }: { data: ReportData; locale: Locale }) {
+  const terms = reportTerms(data, locale);
   const scenarios = data.scenarios || [];
 
   const rates = scenarios.map(s => Number(s.purchase_rate) * (Number(s.purchase_rate) <= 1 ? 100 : 1));
@@ -1288,13 +1642,25 @@ function ScenariosSection({ data }: { data: ReportData }) {
 
   const chartData = scenarios.map(s => ({
     ...s,
+    displayName: trData(s.name, locale),
     purchase_rate_pct: Number(s.purchase_rate) <= 1 ? Number(s.purchase_rate) * 100 : Number(s.purchase_rate),
   }));
+
+  const revSeries =
+    locale === "en" ? "Relative Revenue Index" : locale === "th" ? "ดัชนีรายได้สัมพัทธ์" : "相对收益指数";
+  const revAxis =
+    locale === "en"
+      ? "Relative Revenue Index (Baseline = 100)"
+      : locale === "th"
+        ? "ดัชนีรายได้สัมพัทธ์ (ฐาน = 100)"
+        : "相对收益指数 (基准=100)";
 
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">备选方案比较</div>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Counterfactual Evaluation" : locale === "th" ? "การประเมินสถานการณ์จำลอง" : "反事实情景评估"}
+        </div>
         <h2 className="text-base font-semibold text-white tracking-tight">{terms.scenario}</h2>
       </div>
 
@@ -1303,7 +1669,7 @@ function ScenariosSection({ data }: { data: ReportData }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 10, right: 25, left: 10, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#242424" />
-              <XAxis dataKey="name" tick={{ fill: "#86868b", fontSize: 10 }} />
+              <XAxis dataKey="displayName" tick={{ fill: "#86868b", fontSize: 10 }} />
               <YAxis
                 yAxisId="left"
                 orientation="left"
@@ -1318,39 +1684,57 @@ function ScenariosSection({ data }: { data: ReportData }) {
                 domain={[minRev, maxRev]}
                 tick={{ fill: "#5dd8c1", fontSize: 10 }}
                 tickFormatter={v => `${Math.round(Number(v))}`}
-                label={{ value: "相对收入指数 (基准=100)", angle: 90, position: "insideRight", offset: -5, fill: "#5dd8c1", fontSize: 10 }}
+                label={{ value: revAxis, angle: 90, position: "insideRight", offset: -5, fill: "#5dd8c1", fontSize: 10 }}
               />
               <Tooltip contentStyle={{ background: "#131313", border: "1px solid #242424", borderRadius: 8, color: "#f5f5f7", fontSize: 12 }} formatter={(value, name) => name === terms.intent ? [`${Number(value).toFixed(1)}%`, name] : [`${Number(value).toFixed(1)}`, name]} />
               <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
               <Bar yAxisId="left" dataKey="purchase_rate_pct" name={terms.intent} fill="#6ba0ff" radius={[4, 4, 0, 0]} />
-              <Bar yAxisId="right" dataKey="revenue_idx" name="相对收入指数" fill="#5dd8c1" radius={[4, 4, 0, 0]} />
+              <Bar yAxisId="right" dataKey="revenue_idx" name={revSeries} fill="#5dd8c1" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {data.scenarios.map((s, i) => (
-            <div key={i} className={cn(
-              "p-3 rounded-xl border text-center transition-colors",
-              s.name === data.executive_summary.best_scenario ? "bg-neutral-900 border-neutral-700 text-white" : "bg-black border-neutral-800 text-neutral-400"
-            )}>
-              <div className="text-[11px] font-medium leading-tight mb-1 whitespace-pre-line">{s.name}</div>
-              <div className="text-sm font-semibold text-white">{formatPercent(s.purchase_rate)}</div>
-              {s.name === data.executive_summary.best_scenario && <div className="tag-label tag-positive mt-0.5">模型推荐</div>}
-            </div>
-          ))}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {data.scenarios.map((s, i) => {
+            const isBest = s.name === data.executive_summary.best_scenario;
+            return (
+              <div key={i} className={cn(
+                "p-3 rounded-xl border text-center transition-colors",
+                isBest ? "bg-neutral-900 border-neutral-700 text-white" : "bg-black border-neutral-800 text-neutral-400"
+              )}>
+                <div className="text-[11px] font-medium leading-tight mb-1 whitespace-pre-line">
+                  {trData(s.name, locale)}
+                </div>
+                <div className="text-sm font-semibold text-white">{formatPercent(s.purchase_rate)}</div>
+                {isBest && (
+                  <div className="tag-label tag-positive mt-0.5">
+                    {locale === "en" ? "Peak Revenue Index" : locale === "th" ? "ดัชนีรายได้สูงสุด" : "最高收益指数"}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </Card>
     </div>
   );
 }
 
-function GeoAnalysisSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 6. Geospatial & Operations
+// ─────────────────────────────────────────
+function GeoAnalysisSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const geo = data.geo_analysis;
   if (!geo) {
     return (
       <Card>
-        <p className="text-xs text-neutral-400">本研究不包含地理分析。</p>
+        <p className="text-xs text-neutral-400">
+          {locale === "en"
+            ? "Spatial catchment analysis is not enabled for this study module."
+            : locale === "th"
+              ? "โมดูลการทดลองนี้ไม่มีการวิเคราะห์พื้นที่ภูมิสารสนเทศ"
+              : "本实验模块不包含空间地理分析。"}
+        </p>
       </Card>
     );
   }
@@ -1364,18 +1748,30 @@ function GeoAnalysisSection({ data }: { data: ReportData }) {
   const projectX = (longitude: number) => 35 + ((longitude - minLng) / Math.max(0.0001, maxLng - minLng)) * 630;
   const projectY = (latitude: number) => 345 - ((latitude - minLat) / Math.max(0.0001, maxLat - minLat)) * 310;
   const queueLabel = {
-    high: "高",
-    medium: "中",
-    low: "低",
+    high: locale === "en" ? "High" : locale === "th" ? "สูง" : "高",
+    medium: locale === "en" ? "Moderate" : locale === "th" ? "ปานกลาง" : "中",
+    low: locale === "en" ? "Low" : locale === "th" ? "ต่ำ" : "低",
   }[geo.operations.queue_risk] ?? geo.operations.queue_risk;
 
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">地理需求与门店经营</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">地理需求热力图与小时经营模型</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Spatial Catchment & Capacity" : locale === "th" ? "พื้นที่ให้บริการและความจุรายชั่วโมง" : "地理需求与分时容量"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Spatial Demand Surface & Hourly Service Utilization"
+            : locale === "th"
+              ? "แผนที่ความหนาแน่นอุปสงค์เชิงพื้นที่และแบบจำลองความจุรายชั่วโมง"
+              : "地理需求热力面与小时服务容量模型"}
+        </h2>
         <p className="text-xs text-neutral-400 mt-2">
-          地点数量来自公开地图聚合数据，步行商圈常住人口来自 WorldPop 2025 人口网格。橙色热区和到店机会指数为模型推算，不是手机信令、闸机或支付客流。
+          {locale === "en"
+            ? "POI counts derive from public map aggregates and 15-minute walking catchment residents from the WorldPop 2025 grid. Heatmap intensities represent model proxies rather than mobile-carrier or POS footfall telemetry."
+            : locale === "th"
+              ? "จำนวนสถานที่สำคัญมาจากข้อมูลแผนที่สาธารณะ และประชากรในรัศมีเดินเท้ามาจากกริด WorldPop 2025 พื้นที่ความร้อนและดัชนีโอกาสเข้าร้านเป็นค่าประมาณจากแบบจำลอง ไม่ใช่สัญญาณโทรศัพท์มือถือหรือยอดขายจริง"
+              : "周边设施数量来自公开地图聚合数据，步行圈常住人口来自 WorldPop 2025 人口网格。热区与到店机会指数为模型代理指标，非手机信令或实测闸机客流。"}
         </p>
       </div>
 
@@ -1383,20 +1779,16 @@ function GeoAnalysisSection({ data }: { data: ReportData }) {
         <Card className="overflow-hidden !p-0">
           <div className="px-5 py-4 border-b border-blue-400/10 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold text-white">候选点与模型需求热区</div>
-              <div className="text-[10px] text-neutral-500 font-mono mt-1">数据版本：{geo.dataset_id ?? "未记录"}</div>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {geo.legend.map(item => (
-                <span key={item.key} className="flex items-center gap-1.5 text-[10px] text-neutral-400">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
-                  {item.label}
-                </span>
-              ))}
+              <div className="text-xs font-semibold text-white">
+                {locale === "en" ? "Candidate Coordinates & Model Demand Surface" : locale === "th" ? "จุดพิกัดเป้าหมายและพื้นผิวอุปสงค์จำลอง" : "候选点位与模型需求热区"}
+              </div>
+              <div className="text-[10px] text-neutral-500 font-mono mt-1">
+                Dataset: {geo.dataset_id ?? "—"}
+              </div>
             </div>
           </div>
           {points.length > 0 ? (
-            <svg viewBox="0 0 700 380" className="w-full h-auto bg-[#050a13]" role="img" aria-label="模型需求热力图">
+            <svg viewBox="0 0 700 380" className="w-full h-auto bg-[#050a13]" role="img" aria-label="Spatial demand heatmap">
               <defs>
                 <pattern id="geo-grid" width="50" height="50" patternUnits="userSpaceOnUse">
                   <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#17243a" strokeWidth="1" />
@@ -1425,24 +1817,29 @@ function GeoAnalysisSection({ data }: { data: ReportData }) {
             </svg>
           ) : (
             <div className="h-72 flex items-center justify-center text-xs text-neutral-500">
-              缺少可解析坐标，无法绘制热力图；请补充经纬度。
+              {locale === "en" ? "Coordinates unresolved for heatmap projection." : locale === "th" ? "ไม่สามารถแปลงพิกัดสำหรับแผนที่ความร้อนได้" : "缺少可解析坐标，无法绘制热力图。"}
             </div>
           )}
           <div className="px-5 py-3 border-t border-blue-400/10 flex flex-wrap gap-2">
             {geo.catchments.map(item => (
               <span key={`${item.location_id ?? "site"}-${item.minutes}`} className="text-[10px] px-2.5 py-1 rounded-full bg-orange-400/10 text-orange-200 border border-orange-300/10">
-                {item.location_name ? `${item.location_name} · ` : ""}步行 {item.minutes} 分钟
+                {item.location_name ? `${item.location_name} · ` : ""}
+                {locale === "en" ? `${item.minutes}-min walk` : locale === "th" ? `เดินเท้า ${item.minutes} นาที` : `步行 ${item.minutes} 分钟`}
                 {item.mode === "walking_network_isochrone"
-                  ? ` · 路网覆盖 ${item.area_km2 ?? "—"} km²`
-                  : ` ≈ ${item.radius_km} km · 半径代理`}
+                  ? ` · ${item.area_km2 ?? "—"} km²`
+                  : ` ≈ ${item.radius_km} km`}
                 {item.estimated_resident_population != null
-                  ? ` · 约 ${item.estimated_resident_population.toLocaleString()} 名常住人口`
+                  ? locale === "en"
+                    ? ` · ~${item.estimated_resident_population.toLocaleString()} residents`
+                    : locale === "th"
+                      ? ` · ประชากร ~${item.estimated_resident_population.toLocaleString()} ราย`
+                      : ` · 约 ${item.estimated_resident_population.toLocaleString()} 名常住人口`
                   : ""}
               </span>
             ))}
           </div>
           <div className="px-5 pb-3 text-[9px] text-neutral-600">
-            路网与地点数据：Google Maps · 常住人口：WorldPop 2025（CC BY 4.0）
+            Street network & POIs: Google Maps · Resident grid: WorldPop 2025 (CC BY 4.0)
           </div>
         </Card>
 
@@ -1451,42 +1848,43 @@ function GeoAnalysisSection({ data }: { data: ReportData }) {
             <Card key={location.id} className={location.rank === 1 ? "border-blue-400/30" : ""}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="eyebrow">综合排名第 {location.rank} 名</span>
+                  <span className="eyebrow">
+                    {locale === "en" ? `Rank #${location.rank}` : locale === "th" ? `อันดับที่ ${location.rank}` : `综合排名第 ${location.rank} 名`}
+                  </span>
                   <h3 className="text-sm font-semibold text-white mt-1">{location.name}</h3>
                   <p className="text-[10px] text-neutral-500 mt-1">
-                    {location.formatted_address || (location.coordinate_status === "resolved" ? `${location.latitude}, ${location.longitude}` : "坐标缺失")}
+                    {location.formatted_address || (location.coordinate_status === "resolved" ? `${location.latitude}, ${location.longitude}` : "—")}
                   </p>
                 </div>
                 <div className="text-2xl font-semibold text-blue-200">{location.site_score}</div>
               </div>
               <div className="grid grid-cols-2 gap-2 mt-4 text-[10px]">
-                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">目标客群 <strong className="block text-white text-xs mt-0.5">{location.target_audience_index}</strong></div>
-                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">交通便利 <strong className="block text-white text-xs mt-0.5">{location.access_index}</strong></div>
-                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">市场活跃 <strong className="block text-white text-xs mt-0.5">{location.market_activity_index}</strong></div>
-                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">竞争饱和 <strong className="block text-white text-xs mt-0.5">{location.competition_saturation_index}</strong></div>
-                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">15 分钟常住人口 <strong className="block text-white text-xs mt-0.5">{location.resident_catchment_population_15m != null ? location.resident_catchment_population_15m.toLocaleString() : "数据不足"}</strong></div>
-                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">到店机会指数 <strong className="block text-orange-200 text-xs mt-0.5">{location.footfall_opportunity_index ?? "数据不足"}</strong></div>
-              </div>
-              <p className="mt-2 text-[10px] text-orange-200/75">到店机会指数是常住人口、交通与商业活跃度的综合代理，不是实测客流。</p>
-              <div className="mt-3 text-[10px] text-neutral-500">
-                周边 1 公里营业地点：{["public_snapshot", "osm_versioned_snapshot", "google_places_aggregate_live", "partial_external_observation"].includes(location.observed_poi_status)
-                  ? Object.entries(location.observed_poi).map(([key, value]) => `${key} ${value}`).join(" · ")
-                  : "数据不足，当前仅显示中性占位"}
-              </div>
-              <div className="mt-2 text-[10px] text-neutral-500">
-                {location.score_status === "customer_branch_traffic_fit_unvalidated"
-                  ? "选址权重：已用客户多店日均客流拟合（仍需留店验证）"
-                  : location.score_status === "observed_geospatial_features_with_unvalidated_weights"
-                    ? "选址权重：真实地点特征 + 未校准行业权重"
-                    : location.score_status === "observed_geospatial_population_features_with_unvalidated_weights"
-                      ? "选址权重：真实地点特征 + 人口网格 + 未校准行业权重"
-                    : location.score_status === "population_only_geospatial_evidence_unvalidated"
-                      ? "选址权重：人口网格 + 中性地点占位，需补充周边设施证据"
-                    : location.score_status === "population_grid_with_legacy_prior_unvalidated"
-                      ? "选址权重：人口网格 + 旧版工程先验，可信度有限"
-                    : location.score_status === "legacy_engineering_prior_unvalidated"
-                      ? "选址权重：旧版工程先验，可信度较低"
-                      : "选址证据不足，不建议据此定址"}
+                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">
+                  {locale === "en" ? "Target Stratum" : locale === "th" ? "กลุ่มเป้าหมาย" : "目标客群"}{" "}
+                  <strong className="block text-white text-xs mt-0.5">{location.target_audience_index}</strong>
+                </div>
+                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">
+                  {locale === "en" ? "Accessibility" : locale === "th" ? "การเดินทาง" : "交通可达"}{" "}
+                  <strong className="block text-white text-xs mt-0.5">{location.access_index}</strong>
+                </div>
+                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">
+                  {locale === "en" ? "Commercial Activity" : locale === "th" ? "ความคึกคัก" : "商业活跃"}{" "}
+                  <strong className="block text-white text-xs mt-0.5">{location.market_activity_index}</strong>
+                </div>
+                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">
+                  {locale === "en" ? "POI Saturation" : locale === "th" ? "ความอิ่มตัวคู่แข่ง" : "竞争饱和"}{" "}
+                  <strong className="block text-white text-xs mt-0.5">{location.competition_saturation_index}</strong>
+                </div>
+                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">
+                  {locale === "en" ? "15-min Residents" : locale === "th" ? "ประชากรในรัศมี 15 นาที" : "15 分钟常住人口"}{" "}
+                  <strong className="block text-white text-xs mt-0.5">
+                    {location.resident_catchment_population_15m != null ? location.resident_catchment_population_15m.toLocaleString() : "—"}
+                  </strong>
+                </div>
+                <div className="rounded-lg bg-black/40 p-2 text-neutral-400">
+                  {locale === "en" ? "Footfall Proxy" : locale === "th" ? "ดัชนีโอกาสเข้าร้าน" : "到店机会指数"}{" "}
+                  <strong className="block text-orange-200 text-xs mt-0.5">{location.footfall_opportunity_index ?? "—"}</strong>
+                </div>
               </div>
             </Card>
           ))}
@@ -1496,9 +1894,11 @@ function GeoAnalysisSection({ data }: { data: ReportData }) {
       <div className="grid lg:grid-cols-[1.5fr_.5fr] gap-4">
         <Card>
           <div className="eyebrow mb-1">
-            {geo.operations.status === "customer_operations_calibrated_unvalidated" ? "客户客流校准" : "小时需求先验估计"}
+            {locale === "en" ? "Hourly Demand Prior" : locale === "th" ? "การกระจายอุปสงค์รายชั่วโมง" : "小时访问与容量先验"}
           </div>
-          <h3 className="text-sm font-semibold text-white">小时访问与容量占用</h3>
+          <h3 className="text-sm font-semibold text-white">
+            {locale === "en" ? "Simulated Hourly Visits & Capacity Load" : locale === "th" ? "จำนวนผู้เข้าใช้บริการจำลองรายชั่วโมง" : "小时访问量与容量占用"}
+          </h3>
           <div className="h-64 mt-5">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={geo.operations.hourly_demand}>
@@ -1506,16 +1906,33 @@ function GeoAnalysisSection({ data }: { data: ReportData }) {
                 <XAxis dataKey="hour" tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <Tooltip contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 12 }} />
-                <Bar dataKey="visits" name="模型访问量" fill="#6ba0ff" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="visits"
+                  name={locale === "en" ? "Model Visits" : locale === "th" ? "จำนวนเข้าร้านจำลอง" : "模型访问量"}
+                  fill="#6ba0ff"
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
         <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
-          <Card><span className="eyebrow">模型日访问先验</span><div className="text-2xl font-semibold text-white mt-2">{geo.operations.daily_visit_prior}</div></Card>
-          <Card><span className="eyebrow">相对日收入</span><div className="text-2xl font-semibold text-white mt-2">{data.currency_symbol ?? "฿"}{geo.operations.daily_revenue_index_thb.toLocaleString()}</div></Card>
-          <Card><span className="eyebrow">峰值容量</span><div className="text-2xl font-semibold text-white mt-2">{formatPercent(geo.operations.peak_capacity_utilization)}</div></Card>
-          <Card><span className="eyebrow">排队风险</span><div className="text-2xl font-semibold text-white mt-2">{queueLabel}</div></Card>
+          <Card>
+            <span className="eyebrow">{locale === "en" ? "Daily Visit Prior" : locale === "th" ? "ผู้เข้าร้านต่อวันตั้งต้น" : "模型日访问先验"}</span>
+            <div className="text-2xl font-semibold text-white mt-2">{geo.operations.daily_visit_prior}</div>
+          </Card>
+          <Card>
+            <span className="eyebrow">{locale === "en" ? "Relative Daily Revenue" : locale === "th" ? "ดัชนีรายได้รายวัน" : "相对日收益指标"}</span>
+            <div className="text-2xl font-semibold text-white mt-2">{data.currency_symbol ?? "฿"}{geo.operations.daily_revenue_index_thb.toLocaleString()}</div>
+          </Card>
+          <Card>
+            <span className="eyebrow">{locale === "en" ? "Peak Utilization" : locale === "th" ? "อัตราใช้ความจุสูงสุด" : "峰值容量利用率"}</span>
+            <div className="text-2xl font-semibold text-white mt-2">{formatPercent(geo.operations.peak_capacity_utilization)}</div>
+          </Card>
+          <Card>
+            <span className="eyebrow">{locale === "en" ? "Queue Risk" : locale === "th" ? "ความเสี่ยงคิวรอ" : "排队风险等级"}</span>
+            <div className="text-2xl font-semibold text-white mt-2">{queueLabel}</div>
+          </Card>
         </div>
       </div>
     </div>
@@ -1536,88 +1953,101 @@ function mapPoint(
   };
 }
 
-function SampleProfileSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 7. Sample Profile (NSO 77-Province Map & Scatter)
+// ─────────────────────────────────────────
+function SampleProfileSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const sample = data.sample_profile;
   if (!sample) {
-    return <Card><p className="text-xs text-neutral-400">这份旧报告尚未保存抽样可视化数据，重新运行后会自动生成。</p></Card>;
+    return (
+      <Card>
+        <p className="text-xs text-neutral-400">
+          {locale === "en"
+            ? "Stratified sample visualization is not attached to this archived report."
+            : locale === "th"
+              ? "รายงานฉบับนี้ไม่มีข้อมูลภาพการกระจายตัวของกลุ่มตัวอย่าง"
+              : "该报告未附带抽样分布可视化数据。"}
+        </p>
+      </Card>
+    );
   }
   const eligible = sample.points.filter(point => point.category_eligible);
   const other = sample.points.filter(point => !point.category_eligible);
-  const cc = (data.country_code || "TH").toUpperCase();
-  const defaultCurrency = { TH: "THB", MY: "MYR", ID: "IDR", VN: "VND", PH: "PHP", SG: "SGD" }[cc] || "THB";
-  const defaultSymbol = { TH: "฿", MY: "RM", ID: "Rp", VN: "₫", PH: "₱", SG: "S$" }[cc] || "฿";
-  const currencyCode = data.currency_code ?? defaultCurrency;
-  const currencySymbol = data.currency_symbol ?? defaultSymbol;
+  const currencyCode = data.currency_code ?? "THB";
+  const currencySymbol = data.currency_symbol ?? "฿";
+  const countryName = COUNTRY_NAME_I18N.TH[locale];
 
-  const MAP_REGISTRY: Record<string, {
-    name: string;
-    bounds: readonly [number, number, number, number];
-    width: number;
-    height: number;
-    countryPath: string;
-    adm1Path: string;
-    source: string;
-    version: string;
-    cities: Array<{ name: string; lat: number; lng: number; dx: number; dy: number; anchor: string }>;
-  }> = {
-    TH: {
-      name: "泰国",
-      bounds: THAILAND_MAP_BOUNDS,
-      width: 360,
-      height: 560,
-      countryPath: THAILAND_COUNTRY_PATH,
-      adm1Path: THAILAND_PROVINCE_PATH,
-      source: THAILAND_BOUNDARY_SOURCE,
-      version: THAILAND_BOUNDARY_VERSION,
-      cities: [
-        { name: "清迈", lat: 18.7883, lng: 98.9853, dx: 7, dy: 3, anchor: "start" },
-        { name: "曼谷", lat: 13.7563, lng: 100.5018, dx: -7, dy: 3, anchor: "end" },
-        { name: "芭提雅 / 春武里", lat: 12.9236, lng: 100.8825, dx: 7, dy: 3, anchor: "start" },
-        { name: "普吉岛", lat: 7.8804, lng: 98.3923, dx: 7, dy: 3, anchor: "start" },
-        { name: "孔敬", lat: 16.4322, lng: 102.8236, dx: 7, dy: 3, anchor: "start" },
-        { name: "呵叻", lat: 14.9799, lng: 102.0978, dx: 7, dy: 3, anchor: "start" },
-        { name: "合艾", lat: 7.0086, lng: 100.4747, dx: 7, dy: 3, anchor: "start" },
-      ],
-    },
-  };
-  const map = MAP_REGISTRY[cc] || MAP_REGISTRY.TH;
+  const cities = [
+    { name: { en: "Chiang Mai", th: "เชียงใหม่", zh: "清迈" }[locale], lat: 18.7883, lng: 98.9853, dx: 7, dy: 3, anchor: "start" },
+    { name: { en: "Bangkok", th: "กรุงเทพฯ", zh: "曼谷" }[locale], lat: 13.7563, lng: 100.5018, dx: -7, dy: 3, anchor: "end" },
+    { name: { en: "Chonburi / EEC", th: "ชลบุรี / พัทยา", zh: "春武里 / 芭提雅" }[locale], lat: 12.9236, lng: 100.8825, dx: 7, dy: 3, anchor: "start" },
+    { name: { en: "Phuket", th: "ภูเก็ต", zh: "普吉岛" }[locale], lat: 7.8804, lng: 98.3923, dx: 7, dy: 3, anchor: "start" },
+    { name: { en: "Khon Kaen", th: "ขอนแก่น", zh: "孔敬" }[locale], lat: 16.4322, lng: 102.8236, dx: 7, dy: 3, anchor: "start" },
+    { name: { en: "Nakhon Ratchasima", th: "นครราชสีมา", zh: "呵叻" }[locale], lat: 14.9799, lng: 102.0978, dx: 7, dy: 3, anchor: "start" },
+    { name: { en: "Hat Yai", th: "หาดใหญ่", zh: "合艾" }[locale], lat: 7.0086, lng: 100.4747, dx: 7, dy: 3, anchor: "start" },
+  ];
+
   const incomeValues = sample.points
     .map(point => point.household_income_local ?? point.household_income_thb)
     .sort((a, b) => a - b);
   const p95Income = incomeValues[Math.floor(incomeValues.length * 0.95)] ?? 100000;
+
+  const ageAxisName = locale === "en" ? "Age" : locale === "th" ? "อายุ" : "年龄";
+  const incAxisName = locale === "en" ? "Monthly Household Income" : locale === "th" ? "รายได้ครัวเรือนต่อเดือน" : "家庭月收入";
+  const eligLegend = locale === "en" ? "Category-Eligible Agents" : locale === "th" ? "กลุ่มเป้าหมายในหมวดหมู่" : "品类合格样本";
+  const otherLegend = locale === "en" ? "General Population Agents" : locale === "th" ? "กลุ่มตัวอย่างทั่วไป" : "其他大盘样本";
+  const cityLegend = locale === "en" ? "Reference Cities" : locale === "th" ? "เมืองหลัก" : "主要城市";
+  const shareBarName = locale === "en" ? "Sample Share" : locale === "th" ? "สัดส่วนกลุ่มตัวอย่าง" : "样本占比";
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">AI 模拟人群分布</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">取样年龄、家庭收入与地域分布</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Thailand NSO Synthetic Cohort" : locale === "th" ? "การกระจายตัวของประชากรสังเคราะห์ NSO" : "泰国 NSO 合成人群分布"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Stratified Age, Monthly Household Income & 77-Province Spatial Distribution"
+            : locale === "th"
+              ? "การกระจายตัวตามช่วงอายุ รายได้ครัวเรือนต่อเดือน และภูมิศาสตร์ 77 จังหวัด"
+              : "抽样年龄、家庭月收入与 77 府地域空间分布"}
+        </h2>
         <p className="text-xs text-neutral-400 mt-2">
-          从 {sample.population_size.toLocaleString()} 人 AI 模拟消费人群中分层抽取 {sample.display_sample_size.toLocaleString()} 个代表点用于展示。
+          {locale === "en"
+            ? `Stratified display subsample of ${sample.display_sample_size.toLocaleString()} representative agents drawn from N = ${sample.population_size.toLocaleString()} synthetic consumers.`
+            : locale === "th"
+              ? `สุ่มตัวอย่างแบบแบ่งชั้นภูมิจำนวน ${sample.display_sample_size.toLocaleString()} จุด จากฐานประชากรสังเคราะห์ N = ${sample.population_size.toLocaleString()} ราย เพื่อแสดงผลการกระจายตัว`
+              : `从 N = ${sample.population_size.toLocaleString()} 名合成消费者中分层抽取 ${sample.display_sample_size.toLocaleString()} 个代表点用于空间与联合分布展示。`}
         </p>
       </div>
 
       <div className="grid lg:grid-cols-[.78fr_1.22fr] gap-4">
         <Card>
-          <div className="eyebrow mb-1">{map.name}样本位置分布</div>
-          <h3 className="text-sm font-semibold text-white">{map.name}合成样本点状图</h3>
-          <svg viewBox={`0 0 ${map.width} ${map.height}`} className="w-full h-[440px] mt-4" role="img" aria-label={`${map.name} AI 模拟消费人群分布`}>
+          <div className="eyebrow mb-1">
+            {locale === "en" ? `${countryName} ADM1 Spatial Sample` : locale === "th" ? `การกระจายตัวเชิงพื้นที่ ${countryName}` : `${countryName}样本空间分布`}
+          </div>
+          <h3 className="text-sm font-semibold text-white">
+            {locale === "en" ? "77-Province Synthetic Agent Dot Map" : locale === "th" ? "แผนที่จุดตัวแทนสังเคราะห์รายจังหวัด" : "77 府合成样本点状图"}
+          </h3>
+          <svg viewBox="0 0 360 560" className="w-full h-[440px] mt-4" role="img" aria-label="Thailand NSO synthetic population distribution">
             <defs>
               <linearGradient id="thai-map-fill" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#12233d" />
                 <stop offset="100%" stopColor="#08111f" />
               </linearGradient>
               <clipPath id="market-country-clip">
-                <path d={map.countryPath} fillRule="evenodd" />
+                <path d={THAILAND_COUNTRY_PATH} fillRule="evenodd" />
               </clipPath>
             </defs>
             <path
-              d={map.countryPath}
+              d={THAILAND_COUNTRY_PATH}
               fill="url(#thai-map-fill)"
               fillRule="evenodd"
               stroke="#4b75aa"
               strokeWidth="1.6"
             />
             <path
-              d={map.adm1Path}
+              d={THAILAND_PROVINCE_PATH}
               fill="none"
               stroke="#2a456b"
               strokeWidth=".45"
@@ -1625,16 +2055,16 @@ function SampleProfileSection({ data }: { data: ReportData }) {
             />
             <g clipPath="url(#market-country-clip)">
               {other.map(point => {
-                const projected = mapPoint(point.longitude, point.latitude, map.bounds, map.width, map.height);
+                const projected = mapPoint(point.longitude, point.latitude, THAILAND_MAP_BOUNDS, 360, 560);
                 return <circle key={point.person_id} cx={projected.x} cy={projected.y} r="2.1" fill="#7c8aa1" opacity=".35" />;
               })}
               {eligible.map(point => {
-                const projected = mapPoint(point.longitude, point.latitude, map.bounds, map.width, map.height);
+                const projected = mapPoint(point.longitude, point.latitude, THAILAND_MAP_BOUNDS, 360, 560);
                 return <circle key={point.person_id} cx={projected.x} cy={projected.y} r="2.4" fill="#67d9c4" opacity=".7" />;
               })}
             </g>
-            {map.cities.map(city => {
-              const pos = mapPoint(city.lng, city.lat, map.bounds, map.width, map.height);
+            {cities.map(city => {
+              const pos = mapPoint(city.lng, city.lat, THAILAND_MAP_BOUNDS, 360, 560);
               return (
                 <g key={city.name} className="pointer-events-none">
                   <circle cx={pos.x} cy={pos.y} r="5" fill="#f43f5e" opacity="0.35" />
@@ -1657,40 +2087,54 @@ function SampleProfileSection({ data }: { data: ReportData }) {
             })}
           </svg>
           <div className="flex flex-wrap gap-3 text-[10px] text-neutral-400">
-            <span><i className="inline-block w-2 h-2 rounded-full bg-teal-300 mr-1" />品类目标样本</span>
-            <span><i className="inline-block w-2 h-2 rounded-full bg-slate-400 mr-1" />其他大盘样本</span>
-            <span><i className="inline-block w-2 h-2 rounded-full bg-rose-400 mr-1" />{map.name}主要城市</span>
+            <span><i className="inline-block w-2 h-2 rounded-full bg-teal-300 mr-1" />{eligLegend}</span>
+            <span><i className="inline-block w-2 h-2 rounded-full bg-slate-400 mr-1" />{otherLegend}</span>
+            <span><i className="inline-block w-2 h-2 rounded-full bg-rose-400 mr-1" />{cityLegend}</span>
           </div>
-          <p className="text-[10px] leading-relaxed text-neutral-500 mt-3">{sample.location_disclosure}</p>
+          <p className="text-[10px] leading-relaxed text-neutral-500 mt-3">
+            {trData(sample.location_disclosure, locale)}
+          </p>
           <p className="text-[9px] leading-relaxed text-neutral-600 mt-2">
-            底图：{map.source} · {map.version} · {map.name}国界及一级行政区真实边界
+            Vector boundary: {THAILAND_BOUNDARY_SOURCE} · {THAILAND_BOUNDARY_VERSION} (77 ADM1 provinces)
           </p>
         </Card>
 
         <Card>
-          <div className="eyebrow mb-1">年龄与家庭月收入</div>
-          <h3 className="text-sm font-semibold text-white">年龄与家庭月收入坐标图</h3>
+          <div className="eyebrow mb-1">
+            {locale === "en" ? "Joint Micro-Distribution" : locale === "th" ? "การกระจายตัวร่วมอายุและรายได้" : "年龄与家庭月收入联合分布"}
+          </div>
+          <h3 className="text-sm font-semibold text-white">
+            {locale === "en" ? "Adult Age vs. Monthly Household Income (THB)" : locale === "th" ? "แผนภาพกระจายอายุเทียบกับรายได้ครัวเรือนต่อเดือน (บาท)" : "年龄与家庭月收入散点图"}
+          </h3>
           <div className="h-[440px] mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 18, bottom: 22, left: 18 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#17243a" />
-                <XAxis type="number" dataKey="age" name="年龄" unit="岁" domain={[18, 78]} tick={{ fill: "#8793a8", fontSize: 10 }} label={{ value: "年龄", position: "bottom", fill: "#8793a8", fontSize: 11 }} />
-                <YAxis type="number" dataKey="household_income_local" name="家庭月收入" unit={` ${currencyCode}`} domain={[0, p95Income]} tick={{ fill: "#8793a8", fontSize: 10 }} tickFormatter={value => `${Math.round(Number(value) / 1000)}k`} />
+                <XAxis type="number" dataKey="age" name={ageAxisName} domain={[18, 78]} tick={{ fill: "#8793a8", fontSize: 10 }} label={{ value: ageAxisName, position: "bottom", fill: "#8793a8", fontSize: 11 }} />
+                <YAxis type="number" dataKey="household_income_local" name={incAxisName} unit={` ${currencyCode}`} domain={[0, p95Income]} tick={{ fill: "#8793a8", fontSize: 10 }} tickFormatter={value => `${Math.round(Number(value) / 1000)}k`} />
                 <ZAxis range={[18, 18]} />
-                <Tooltip cursor={{ strokeDasharray: "3 3" }} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} formatter={(value, name) => name === "家庭月收入" ? [`${currencySymbol}${Number(value).toLocaleString()}`, name] : [value, name]} />
+                <Tooltip cursor={{ strokeDasharray: "3 3" }} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} formatter={(value, name) => name === incAxisName ? [`${currencySymbol}${Number(value).toLocaleString()}`, name] : [value, name]} />
                 <Legend />
-                <Scatter name="品类目标样本" data={eligible.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#67d9c4" fillOpacity={0.7} />
-                <Scatter name="其他样本" data={other.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#718096" fillOpacity={0.35} />
+                <Scatter name={eligLegend} data={eligible.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#67d9c4" fillOpacity={0.7} />
+                <Scatter name={otherLegend} data={other.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#718096" fillOpacity={0.35} />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[10px] text-neutral-500">纵轴为家庭月收入，不是个人工资；图形为保证可读性截取至样本第 95 百分位。</p>
+          <p className="text-[10px] text-neutral-500">
+            {locale === "en"
+              ? "Y-axis denotes total monthly household income (truncated at 95th percentile for visual legibility) rather than individual wages."
+              : locale === "th"
+                ? "แกนตั้งแสดงรายได้ครัวเรือนต่อเดือน (แสดงถึงเปอร์เซ็นไทล์ที่ 95 เพื่อความชัดเจนในการอ่านกราฟ) ไม่ใช่ค่าจ้างรายบุคคล"
+                : "纵轴表示家庭月总收入（非个人工资），图形截取至样本第 95 百分位以保证可读性。"}
+          </p>
         </Card>
       </div>
 
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
-          <h3 className="text-sm font-semibold text-white">年龄段占比</h3>
+          <h3 className="text-sm font-semibold text-white">
+            {locale === "en" ? "Adult Age-Bracket Distribution" : locale === "th" ? "สัดส่วนตามช่วงอายุ" : "年龄分层占比"}
+          </h3>
           <div className="h-52 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={sample.age_distribution}>
@@ -1698,13 +2142,15 @@ function SampleProfileSection({ data }: { data: ReportData }) {
                 <XAxis dataKey="label" tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} tickFormatter={value => `${Math.round(Number(value) * 100)}%`} />
                 <Tooltip formatter={value => formatPercent(Number(value))} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} />
-                <Bar dataKey="share" name="样本占比" fill="#6ba0ff" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="share" name={shareBarName} fill="#6ba0ff" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
         <Card>
-          <h3 className="text-sm font-semibold text-white">家庭收入层占比</h3>
+          <h3 className="text-sm font-semibold text-white">
+            {locale === "en" ? "Household Income-Tier Distribution" : locale === "th" ? "สัดส่วนตามระดับรายได้ครัวเรือน" : "家庭收入层级占比"}
+          </h3>
           <div className="h-52 mt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={sample.income_distribution}>
@@ -1712,7 +2158,7 @@ function SampleProfileSection({ data }: { data: ReportData }) {
                 <XAxis dataKey="label" tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} tickFormatter={value => `${Math.round(Number(value) * 100)}%`} />
                 <Tooltip formatter={value => formatPercent(Number(value))} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} />
-                <Bar dataKey="share" name="样本占比" fill="#c19bff" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="share" name={shareBarName} fill="#c19bff" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -1722,28 +2168,48 @@ function SampleProfileSection({ data }: { data: ReportData }) {
   );
 }
 
-function RegionalSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 8. Regional Breakdown
+// ─────────────────────────────────────────
+function RegionalSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const regions = data.regional_breakdown || [];
+  const cName = COUNTRY_NAME_I18N[data.country_code || "TH"]?.[locale] || "Thailand";
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">区域市场表现</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">{COUNTRY_NAME_MAP[data.country_code || "TH"] || "目标市场"}各主要大区表现</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Macro-Regional Heterogeneity" : locale === "th" ? "ผลลัพธ์แยกตามภูมิภาคหลัก" : "宏观大区异质性表现"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? `${cName} NSO Macro-Region Choice Propensities`
+            : locale === "th"
+              ? `อัตราการเลือกซื้อจำแนกตามภูมิภาคหลักใน${cName}`
+              : `${cName}各主要统计大区选择概率表现`}
+        </h2>
       </div>
 
       <Card>
         <div className="space-y-3">
           {regions.map((r, i) => (
-            <div key={i} className="flex items-center justify-between py-2 border-b border-neutral-900 last:border-0 text-xs">
-              <div className="flex items-center gap-2">
-                <MapPin size={14} className="text-neutral-500" />
-                <span className="font-medium text-white">{REGION_LABELS[r.region] ?? r.region}</span>
-                <span className="text-[10px] text-neutral-500 font-mono">占比 {r.share}</span>
+            <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-neutral-900 last:border-0 text-xs">
+              <div className="flex items-center gap-2 flex-wrap">
+                <MapPin size={14} className="text-neutral-500 shrink-0" />
+                <span className="font-medium text-white">
+                  {REGION_LABELS[r.region]?.[locale] ?? r.region}
+                </span>
+                <span className="text-[10px] text-neutral-500 font-mono">
+                  {locale === "en" ? `Pop. weight ${r.share}` : locale === "th" ? `สัดส่วนประชากร ${r.share}` : `人口权重 ${r.share}`}
+                </span>
               </div>
               <div className="flex items-center gap-4">
-                <span className="text-neutral-400 font-light">意向率: <strong className="text-white font-mono">{formatPercent(r.purchase_rate)}</strong></span>
+                <span className="text-neutral-400 font-light">
+                  {locale === "en" ? "Choice rate:" : locale === "th" ? "อัตราการเลือก:" : "选择率:"}{" "}
+                  <strong className="text-white font-mono">{formatPercent(r.purchase_rate)}</strong>
+                </span>
                 <span className={cn("text-[10px] px-2 py-0.5 rounded font-mono bg-neutral-900", r.readiness === "高" ? "text-neutral-100" : "text-neutral-400")}>
-                  模型相对倾向: {r.readiness}
+                  {locale === "en" ? "Propensity:" : locale === "th" ? "แนวโน้ม:" : "相对倾向:"}{" "}
+                  {trData(r.readiness, locale)}
                 </span>
               </div>
             </div>
@@ -1754,13 +2220,19 @@ function RegionalSection({ data }: { data: ReportData }) {
   );
 }
 
-function ChannelsSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 9. Channels
+// ─────────────────────────────────────────
+function ChannelsSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const channels = data.channels || [];
-  const terms = reportTerms(data);
+  const terms = reportTerms(data, locale);
+  const cName = COUNTRY_NAME_I18N[data.country_code || "TH"]?.[locale] || "Thailand";
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">渠道适配分析</div>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Distribution & Fulfillment Affinity" : locale === "th" ? "ความเหมาะสมของช่องทางจัดจำหน่าย" : "渠道适配度分析"}
+        </div>
         <h2 className="text-base font-semibold text-white tracking-tight">{terms.channel}</h2>
       </div>
 
@@ -1768,28 +2240,37 @@ function ChannelsSection({ data }: { data: ReportData }) {
         <Card className="border-blue-400/20">
           <div className="grid sm:grid-cols-[1fr_auto] gap-5">
             <div>
-              <span className="eyebrow text-blue-300">电商下单与履约条件</span>
-              <h3 className="text-sm font-semibold text-white mt-1">{COUNTRY_NAME_MAP[data.country_code || "TH"] || "目标市场"}电商履约与信任诊断</h3>
+              <span className="eyebrow text-blue-300">
+                {locale === "en" ? "E-Commerce Fulfillment Covariates" : locale === "th" ? "ตัวแปรการจัดส่งและความน่าเชื่อถืออีคอมเมิร์ซ" : "电商履约与信任协变量"}
+              </span>
+              <h3 className="text-sm font-semibold text-white mt-1">
+                {locale === "en"
+                  ? `${cName} Marketplace Fulfillment & Checkout Trust`
+                  : locale === "th"
+                    ? `การวิเคราะห์เงื่อนไขการจัดส่งและความเชื่อมั่นใน${cName}`
+                    : `${cName}电商履约摩擦与结账信任诊断`}
+              </h3>
               <div className="flex flex-wrap gap-2 mt-3">
                 {data.commerce_analysis.marketplaces.map(item => (
                   <span key={item} className="text-[10px] px-2 py-1 rounded-full bg-blue-400/10 text-blue-200">{item}</span>
                 ))}
               </div>
               <p className="text-xs text-neutral-400 mt-3">
-                运费 {data.currency_symbol ?? "฿"}{data.commerce_analysis.shipping_fee_thb} · 约 {data.commerce_analysis.delivery_days} 天送达 ·
-                货到付款（COD）{data.commerce_analysis.cod_available ? "支持" : "不支持"} ·
-                官方店 {data.commerce_analysis.official_store ? "有" : "无"}
-              </p>
-              <p className="text-[10px] text-neutral-500 mt-2">
-                {data.commerce_analysis.frictions.length
-                  ? `主要阻力：${data.commerce_analysis.frictions.join("；")}`
-                  : "当前未识别明显结账与履约阻力。"}
+                {locale === "en"
+                  ? `Shipping ${data.currency_symbol ?? "฿"}${data.commerce_analysis.shipping_fee_thb} · ~${data.commerce_analysis.delivery_days} days delivery · COD ${data.commerce_analysis.cod_available ? "enabled" : "disabled"} · Official Mall badge ${data.commerce_analysis.official_store ? "present" : "absent"}`
+                  : locale === "th"
+                    ? `ค่าจัดส่ง ${data.currency_symbol ?? "฿"}${data.commerce_analysis.shipping_fee_thb} · จัดส่ง ~${data.commerce_analysis.delivery_days} วัน · เก็บเงินปลายทาง (COD) ${data.commerce_analysis.cod_available ? "รองรับ" : "ไม่รองรับ"} · ร้านค้าทางการ ${data.commerce_analysis.official_store ? "มี" : "ไม่มี"}`
+                    : `运费 ${data.currency_symbol ?? "฿"}${data.commerce_analysis.shipping_fee_thb} · 约 ${data.commerce_analysis.delivery_days} 天送达 · 货到付款（COD）${data.commerce_analysis.cod_available ? "支持" : "不支持"} · 官方店标识 ${data.commerce_analysis.official_store ? "有" : "无"}`}
               </p>
             </div>
             <div className="sm:text-right">
-              <span className="eyebrow">结账信任指数</span>
+              <span className="eyebrow">
+                {locale === "en" ? "Checkout Trust Index" : locale === "th" ? "ดัชนีความเชื่อมั่นการชำระเงิน" : "结账信任指数"}
+              </span>
               <div className="text-4xl font-semibold text-blue-200 mt-2">{data.commerce_analysis.checkout_trust_index}</div>
-              <div className="text-[10px] text-neutral-500 mt-1">结构化先验 / 100</div>
+              <div className="text-[10px] text-neutral-500 mt-1">
+                {locale === "en" ? "Structured prior / 100" : locale === "th" ? "ค่าตั้งต้น / 100" : "结构化先验 / 100"}
+              </div>
             </div>
           </div>
         </Card>
@@ -1802,14 +2283,20 @@ function ChannelsSection({ data }: { data: ReportData }) {
               <ShoppingBag size={18} className="text-neutral-500 shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="font-semibold text-xs text-white">{c.channel}</span>
-                  <span className="text-xs font-mono text-neutral-300">匹配度 {c.fit_score}/100</span>
+                  <span className="font-semibold text-xs text-white">
+                    {trData(c.channel, locale)}
+                  </span>
+                  <span className="text-xs font-mono text-neutral-300">
+                    {locale === "en" ? `Affinity ${c.fit_score}/100` : locale === "th" ? `ความเหมาะสม ${c.fit_score}/100` : `适配度 ${c.fit_score}/100`}
+                  </span>
                 </div>
-                <p className="text-xs text-neutral-400 font-light leading-relaxed">{c.recommendation}</p>
+                <p className="text-xs text-neutral-400 font-light leading-relaxed">
+                  {trData(c.recommendation, locale)}
+                </p>
                 <div className="mt-2 text-[10px] text-neutral-500 font-mono">
                   {c.relative_purchase_index !== undefined
-                    ? `${terms.relative}: ${c.relative_purchase_index}（总体基准 = 100）`
-                    : `模型渠道值: ${c.conversion ?? "未记录"}`}
+                    ? `${terms.relative}: ${c.relative_purchase_index} (${locale === "en" ? "Baseline = 100" : locale === "th" ? "ค่าฐาน = 100" : "总体基准 = 100"})`
+                    : `${c.conversion ?? "—"}`}
                 </div>
               </div>
             </div>
@@ -1820,6 +2307,9 @@ function ChannelsSection({ data }: { data: ReportData }) {
   );
 }
 
+// ─────────────────────────────────────────
+// 10. Social Diffusion Dynamics
+// ─────────────────────────────────────────
 const SOCIAL_COLORS: Record<string, string> = {
   baseline: "#8b98ad",
   ugc_showcase: "#67d9c4",
@@ -1828,12 +2318,24 @@ const SOCIAL_COLORS: Record<string, string> = {
   negative_review_shock: "#ff7d8f",
 };
 
-function SocialDynamicsSection({ data }: { data: ReportData }) {
+function SocialDynamicsSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const dynamics = data.social_dynamics || [];
   if (!dynamics.length) {
-    return <Card><p className="text-xs text-neutral-400">这份旧报告尚未生成口碑传播情景，重新运行后会自动加入。</p></Card>;
+    return (
+      <Card>
+        <p className="text-xs text-neutral-400">
+          {locale === "en"
+            ? "Dynamic social diffusion shocks are not attached to this archived report."
+            : locale === "th"
+              ? "รายงานฉบับนี้ไม่มีข้อมูลจำลองการแพร่กระจายทางสังคม"
+              : "该报告未包含动态传播扩散情景。"}
+        </p>
+      </Card>
+    );
   }
-  const scenarios = Array.from(new Map(dynamics.map(item => [item.scenario_id, item.name])).entries());
+  const scenarios = Array.from(
+    new Map(dynamics.map(item => [item.scenario_id, trData(item.name, locale)])).entries(),
+  );
   const periods = Array.from(new Set(dynamics.map(item => item.period))).sort((a, b) => a - b);
   const chartData = periods.map(period => {
     const row: Record<string, number> = { period };
@@ -1847,13 +2349,28 @@ function SocialDynamicsSection({ data }: { data: ReportData }) {
     .filter(item => item.period === finalPeriod)
     .sort((a, b) => b.relative_sales_index - a.relative_sales_index);
 
+  const relIdxLbl =
+    locale === "en" ? "Relative Adoption Index" : locale === "th" ? "ดัชนีการยอมรับสัมพัทธ์" : "相对采纳指数";
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">口碑与社交传播</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">晒单、推广与评价传播情景</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Word-of-Mouth & Diffusion Stress-Test" : locale === "th" ? "พลวัตการบอกต่อและการแพร่กระจาย" : "口碑与社交扩散压力测试"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "UGC, Review Accumulation, Creator Seeding & Negative Shock Trajectories"
+            : locale === "th"
+              ? "สถานการณ์จำลองรีวิวผู้ใช้จริง ครีเอเตอร์ และผลกระทบจากรีวิวเชิงลบ"
+              : "晒单、好评累积、创作者种草与差评冲击动态轨迹"}
+        </h2>
         <p className="text-xs text-neutral-400 mt-2">
-          将客户晒单、持续好评、创作者推广和集中差评作为独立冲击进入动态扩散，而不是把点赞量直接换算为销量。
+          {locale === "en"
+            ? "Models buyer UGC, cumulative review ratings, creator seeding, and negative review shocks as bounded dynamic perturbations rather than equating raw social likes with unit sales."
+            : locale === "th"
+              ? "จำลองการรีวิวของผู้ซื้อ คะแนนสะสม การสื่อสารผ่านครีเอเตอร์ และวิกฤตรีวิวเชิงลบเป็นแรงกระแทกเชิงพลวัต โดยไม่นำยอดไลก์มาแปลงเป็นยอดขายโดยตรง"
+              : "将晒单扩散、好评累积、创作者推广与集中差评作为独立动态冲击代入扩散方程，绝不将点赞互动量直接折算为成交销量。"}
         </p>
       </div>
       <Card>
@@ -1861,9 +2378,18 @@ function SocialDynamicsSection({ data }: { data: ReportData }) {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#17243a" />
-              <XAxis dataKey="period" tick={{ fill: "#8793a8", fontSize: 10 }} label={{ value: "模拟周期", position: "bottom", fill: "#8793a8", fontSize: 11 }} />
+              <XAxis
+                dataKey="period"
+                tick={{ fill: "#8793a8", fontSize: 10 }}
+                label={{
+                  value: locale === "en" ? "Simulation Period (t)" : locale === "th" ? "คาบเวลาจำลอง (t)" : "模拟周期 (t)",
+                  position: "bottom",
+                  fill: "#8793a8",
+                  fontSize: 11,
+                }}
+              />
               <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} domain={["auto", "auto"]} tickFormatter={value => `${Math.round(Number(value))}`} />
-              <Tooltip contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} formatter={value => [`${Number(value).toFixed(1)}`, "相对销售指数"]} />
+              <Tooltip contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} formatter={value => [`${Number(value).toFixed(1)}`, relIdxLbl]} />
               <Legend />
               {scenarios.map(([id, name]) => (
                 <Line key={id} type="monotone" dataKey={id} name={name} stroke={SOCIAL_COLORS[id] ?? "#ffffff"} strokeWidth={id === "baseline" ? 2 : 2.4} dot={{ r: 2 }} />
@@ -1871,35 +2397,45 @@ function SocialDynamicsSection({ data }: { data: ReportData }) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <p className="text-[10px] text-neutral-500 mt-3">基准自然传播 = 100。当前系数是可替换传播先验，尚未由真实平台曝光—互动—成交链路校准。</p>
+        <p className="text-[10px] text-neutral-500 mt-3">
+          {locale === "en"
+            ? "Organic baseline = 100. Diffusion parameters represent replaceable structural priors pending empirical impression-to-checkout attribution."
+            : locale === "th"
+              ? "การแพร่กระจายตามธรรมชาติ = 100 พารามิเตอร์การแพร่กระจายเป็นค่าตั้งต้นสำหรับการเปรียบเทียบก่อนมีข้อมูลการมองเห็นถึงยอดขายจริง"
+              : "自然传播基准 = 100。当前扩散系数为可替换结构先验，尚未经真实曝光—互动—归因成交链路拟合。"}
+        </p>
       </Card>
       <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {finalPoints.map(item => (
           <Card key={item.scenario_id}>
-            <span className="eyebrow">{item.name}</span>
+            <span className="eyebrow">{trData(item.name, locale)}</span>
             <div className="text-2xl font-semibold mt-2" style={{ color: SOCIAL_COLORS[item.scenario_id] }}>
               {item.relative_sales_index.toFixed(1)}
             </div>
             <div className="text-[10px] text-neutral-500 mt-1">
-              期末相对销售指数 · 情绪平衡 {item.sentiment_balance > 0 ? "+" : ""}{item.sentiment_balance}
+              {locale === "en"
+                ? `Terminal index · Sentiment ${item.sentiment_balance > 0 ? "+" : ""}${item.sentiment_balance}`
+                : locale === "th"
+                  ? `ดัชนีปลายงวด · ดุลอารมณ์ ${item.sentiment_balance > 0 ? "+" : ""}${item.sentiment_balance}`
+                  : `期末指数 · 情绪净值 ${item.sentiment_balance > 0 ? "+" : ""}${item.sentiment_balance}`}
             </div>
           </Card>
         ))}
       </div>
-      <Card className="border-amber-300/20">
-        <div className="flex gap-3">
-          <AlertTriangle size={17} className="text-amber-200 shrink-0 mt-0.5" />
-          <p className="text-xs leading-relaxed text-neutral-400">
-            真正接入社交网络后，应使用可验证的曝光、播放、互动、分享、情绪、评价星级、时间衰减和归因成交数据重新估计这些参数；单条爆款或高互动不等于增量销售。
-          </p>
-        </div>
-      </Card>
       {data.social_evidence && (
         <div>
           <div className="flex items-end justify-between gap-3 mb-3">
             <div>
-              <div className="eyebrow">平台数据获取条件</div>
-              <h3 className="text-sm font-semibold text-white mt-1">社交与电商数据接入状态</h3>
+              <div className="eyebrow">
+                {locale === "en" ? "Platform Data Governance" : locale === "th" ? "ธรรมาภิบาลข้อมูลแพลตฟอร์ม" : "平台数据合规治理"}
+              </div>
+              <h3 className="text-sm font-semibold text-white mt-1">
+                {locale === "en"
+                  ? "Social & Marketplace Data Access Scope"
+                  : locale === "th"
+                    ? "ขอบเขตการเข้าถึงข้อมูลโซเชียลและอีคอมเมิร์ซ"
+                    : "社交与电商公开数据边界状态"}
+              </h3>
             </div>
             <span className="text-[10px] text-neutral-500 font-mono">{data.social_evidence.version}</span>
           </div>
@@ -1908,11 +2444,16 @@ function SocialDynamicsSection({ data }: { data: ReportData }) {
               <Card key={platform.platform}>
                 <div className="flex justify-between gap-3">
                   <strong className="text-xs text-white">{platform.platform}</strong>
-                  <span className="text-[9px] text-blue-200 bg-blue-400/10 px-2 py-1 rounded-full h-fit">{statusLabel(platform.status)}</span>
+                  <span className="text-[9px] text-blue-200 bg-blue-400/10 px-2 py-1 rounded-full h-fit">
+                    {statusLabel(platform.status, locale)}
+                  </span>
                 </div>
-                <p className="text-[11px] text-neutral-400 leading-relaxed mt-3">{platform.recommended_path}</p>
+                <p className="text-[11px] text-neutral-400 leading-relaxed mt-3">
+                  {trData(platform.recommended_path, locale)}
+                </p>
                 <p className="text-[10px] text-neutral-500 mt-2">
-                  公开数据限制：{PLATFORM_ACCESS_LABELS[platform.public_market_scan] ?? platform.public_market_scan}
+                  {locale === "en" ? "Scope note: " : locale === "th" ? "ข้อจำกัดข้อมูลสาธารณะ: " : "公开口径边界："}
+                  {PLATFORM_ACCESS_LABELS[platform.public_market_scan]?.[locale] ?? platform.public_market_scan}
                 </p>
               </Card>
             ))}
@@ -1923,7 +2464,10 @@ function SocialDynamicsSection({ data }: { data: ReportData }) {
   );
 }
 
-function MarketIntelligenceSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 11. Grounded Public Evidence & Macro Context
+// ─────────────────────────────────────────
+function MarketIntelligenceSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const research = data.market_research;
   const macro = data.macro_context;
   const platformEntries = Object.entries(research?.platform_counts ?? {});
@@ -1938,69 +2482,97 @@ function MarketIntelligenceSection({ data }: { data: ReportData }) {
   const activeAdapters = sourceHealth?.adapters.filter(
     item => item.health !== "inactive",
   ) ?? [];
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">AI 市场情报扫描</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">公开资料、来源与可信度</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Grounded Public Evidence Audit" : locale === "th" ? "การตรวจสอบหลักฐานข้อมูลสาธารณะ" : "公开证据采集与可信度审计"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Public Sources, SHA-256 Content Provenance & Thailand Macro Context"
+            : locale === "th"
+              ? "แหล่งข้อมูลสาธารณะ ลายนิ้วมือดิจิทัล SHA-256 และบริบทเศรษฐกิจมหภาคไทย"
+              : "公开数据源、SHA-256 内容指纹与泰国宏观情境"}
+        </h2>
         <p className="text-xs text-neutral-400 mt-2 max-w-3xl leading-relaxed">
-          所有研究都由 Google Cloud 后台完成，客户不需要授权社交或电商账号。
-          系统只读取允许公开访问的资料，并保存来源、采集时间和内容指纹；
-          登录页、验证码和非公开经营数据不会进入报告。
+          {locale === "en"
+            ? "Evidence collectors access strictly robots.txt-permitted public pages, recording timestamps and SHA-256 hashes while excluding login-gated, CAPTCHA-protected, or private merchant records."
+            : locale === "th"
+              ? "ระบบรวบรวมเฉพาะข้อมูลสาธารณะที่ได้รับอนุญาตตามกฎ robots.txt พร้อมบันทึกเวลาและค่าแฮช SHA-256 โดยไม่เข้าถึงหน้าที่ต้องล็อกอินหรือข้อมูลส่วนบุคคล"
+              : "证据采集严格遵守 robots.txt 协议，仅读取公开可访问页面并保存采集时间戳与 SHA-256 内容哈希；受限页面与非公开经营记录不会进入数据集。"}
         </p>
       </div>
 
       <div className="grid sm:grid-cols-3 gap-3">
         <Card>
-          <div className="eyebrow">商务部宏观快照</div>
-          <div className="text-sm text-white mt-2">{statusLabel(macro?.status ?? "not_refreshed")}</div>
+          <div className="eyebrow">
+            {locale === "en" ? "Thailand MOC Macro Snapshot" : locale === "th" ? "ข้อมูลมหภาคกระทรวงพาณิชย์ไทย" : "泰国商务部宏观快照"}
+          </div>
+          <div className="text-sm text-white mt-2">{statusLabel(macro?.status ?? "not_refreshed", locale)}</div>
           <div className="text-[10px] text-neutral-500 mt-1">
-            {macro?.source_count ? `${macro.source_count} 个版本化来源` : macro?.reason ?? "等待首次刷新"}
+            {macro?.source_count
+              ? locale === "en"
+                ? `${macro.source_count} versioned series`
+                : locale === "th"
+                  ? `${macro.source_count} ชุดข้อมูลตามเวอร์ชัน`
+                  : `${macro.source_count} 个版本化序列`
+              : locale === "en"
+                ? "Context metadata only"
+                : locale === "th"
+                  ? "ข้อมูลบริบทอ้างอิง"
+                  : "宏观背景参照"}
           </div>
         </Card>
         <Card>
-          <div className="eyebrow">全国 CPI 同比</div>
+          <div className="eyebrow">
+            {locale === "en" ? "Thailand Headline CPI (YoY)" : locale === "th" ? "อัตราเงินเฟ้อทั่วไป CPI (YoY)" : "泰国全国 CPI 同比"}
+          </div>
           <div className="text-lg text-white mt-2">
-            {typeof macro?.national_cpi?.yoy === "number" ? `${macro.national_cpi.yoy.toFixed(1)}%` : "暂无"}
+            {typeof macro?.national_cpi?.yoy === "number" ? `${macro.national_cpi.yoy.toFixed(1)}%` : "—"}
           </div>
           <div className="text-[10px] text-neutral-500 mt-1">
-            {macro?.national_cpi ? `${macro.national_cpi.year}-${String(macro.national_cpi.month).padStart(2, "0")}` : "官方月度数据"}
+            {macro?.national_cpi ? `${macro.national_cpi.year}-${String(macro.national_cpi.month).padStart(2, "0")}` : "MOC Monthly Series"}
           </div>
         </Card>
         <Card>
-          <div className="eyebrow">消费者信心指数</div>
+          <div className="eyebrow">
+            {locale === "en" ? "Consumer Confidence Index" : locale === "th" ? "ดัชนีความเชื่อมั่นผู้บริโภค" : "消费者信心指数"}
+          </div>
           <div className="text-lg text-white mt-2">
-            {typeof macro?.consumer_confidence?.index_all === "number" ? macro.consumer_confidence.index_all.toFixed(1) : "暂无"}
+            {typeof macro?.consumer_confidence?.index_all === "number" ? macro.consumer_confidence.index_all.toFixed(1) : "—"}
           </div>
           <div className="text-[10px] text-neutral-500 mt-1">
-            仅作为情境说明，回测前不改变购买率
+            {locale === "en"
+              ? "Contextual covariate (unadjusted prior to backtest)"
+              : locale === "th"
+                ? "แสดงเป็นบริบทเศรษฐกิจ (ไม่ปรับเปลี่ยนอัตราซื้อก่อนสอบเทียบ)"
+                : "仅作宏观情境披露，回测前不直接偏移选择率"}
           </div>
         </Card>
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card>
-          <div className="eyebrow">采集状态</div>
-          <div className="text-lg text-white mt-2">{statusLabel(research?.status ?? "not_used")}</div>
+          <div className="eyebrow">{locale === "en" ? "Collection Status" : locale === "th" ? "สถานะการสืบค้น" : "采集状态"}</div>
+          <div className="text-lg text-white mt-2">{statusLabel(research?.status ?? "not_used", locale)}</div>
         </Card>
         <Card>
-          <div className="eyebrow">可追溯来源</div>
-          <div className="text-lg text-white mt-2">{research?.source_count ?? 0} 条</div>
+          <div className="eyebrow">{locale === "en" ? "Traceable Sources" : locale === "th" ? "แหล่งข้อมูลตรวจสอบได้" : "可追溯来源数"}</div>
+          <div className="text-lg text-white mt-2">{research?.source_count ?? 0}</div>
+        </Card>
+        <Card>
+          <div className="eyebrow">{locale === "en" ? "Public Search Clues" : locale === "th" ? "ผลการค้นหาสาธารณะ" : "公开检索线索"}</div>
+          <div className="text-lg text-white mt-2">{consumerSearchSources.length}</div>
           <div className="text-[10px] text-neutral-500 mt-1">
-            候选 {research?.candidate_count ?? research?.source_count ?? 0} 条
+            {statusLabel(firecrawlCollector?.status ?? "not_used", locale)}
           </div>
         </Card>
         <Card>
-          <div className="eyebrow">消费者公开检索</div>
-          <div className="text-lg text-white mt-2">{consumerSearchSources.length} 条</div>
-          <div className="text-[10px] text-neutral-500 mt-1">
-            {statusLabel(firecrawlCollector?.status ?? "not_used")}
-          </div>
-        </Card>
-        <Card>
-          <div className="eyebrow">研究版本</div>
+          <div className="eyebrow">{locale === "en" ? "Pipeline Version" : locale === "th" ? "เวอร์ชันตัวรวบรวม" : "采集器版本"}</div>
           <div className="text-[11px] text-neutral-300 font-mono mt-2 break-all">
-            {research?.version ?? "未执行"}
+            {research?.version ?? "—"}
           </div>
         </Card>
       </div>
@@ -2021,78 +2593,41 @@ function MarketIntelligenceSection({ data }: { data: ReportData }) {
             <Card className="border-blue-300/20">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="eyebrow">采集渠道健康</div>
+                  <div className="eyebrow">{locale === "en" ? "Collector Adapter Health" : locale === "th" ? "สถานะตัวเชื่อมต่อข้อมูล" : "采集通道健康度"}</div>
                   <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
-                    {activeAdapters.length} 个渠道参与本次任务；单个渠道失败时，系统保留其他来源并使用合规备选路径。
+                    {locale === "en"
+                      ? `${activeAdapters.length} adapters participated; individual adapter failures fail open to disclosed priors.`
+                      : locale === "th"
+                        ? `ตัวเชื่อมต่อที่ทำงาน ${activeAdapters.length} ช่องทาง หากช่องทางใดขัดข้องระบบจะใช้ค่าตั้งต้นที่เปิดเผยไว้แทน`
+                        : `${activeAdapters.length} 个采集通道参与任务；单通道受阻时自动回退至已披露的保守先验。`}
                   </p>
                 </div>
                 <span className="text-[9px] text-blue-100 bg-blue-400/10 px-2 py-1 rounded-full whitespace-nowrap">
-                  {statusLabel(sourceHealth.overall_status)}
+                  {statusLabel(sourceHealth.overall_status, locale)}
                 </span>
               </div>
-              {!!activeAdapters.length && (
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {activeAdapters.map(adapter => (
-                    <span key={adapter.adapter_id} className="text-[9px] text-neutral-300 bg-white/5 px-2 py-1 rounded-full">
-                      {COLLECTOR_LABELS[adapter.collector] ?? adapter.collector} · {statusLabel(adapter.health)}
-                    </span>
-                  ))}
-                </div>
-              )}
             </Card>
           )}
           {evidenceAudit && (
             <Card className={cn(evidenceAudit.status === "passed" ? "border-emerald-300/20" : "border-amber-300/20")}>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="eyebrow">证据质量审计</div>
+                  <div className="eyebrow">{locale === "en" ? "Provenance & Hash Audit" : locale === "th" ? "การตรวจสอบแหล่งที่มาและค่าแฮช" : "证据血缘与哈希审计"}</div>
                   <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
-                    来源可追溯率 {Math.round((evidenceAudit.provenance_coverage ?? 0) * 100)}%，
-                    内容指纹覆盖率 {Math.round((evidenceAudit.content_hash_coverage ?? 0) * 100)}%。
+                    {locale === "en"
+                      ? `Provenance coverage ${Math.round((evidenceAudit.provenance_coverage ?? 0) * 100)}% · SHA-256 hash coverage ${Math.round((evidenceAudit.content_hash_coverage ?? 0) * 100)}%.`
+                      : locale === "th"
+                        ? `ความครบถ้วนของแหล่งที่มา ${Math.round((evidenceAudit.provenance_coverage ?? 0) * 100)}% · ความครบถ้วนของค่าแฮช SHA-256 ${Math.round((evidenceAudit.content_hash_coverage ?? 0) * 100)}%`
+                        : `来源可追溯率 ${Math.round((evidenceAudit.provenance_coverage ?? 0) * 100)}%，SHA-256 指纹覆盖率 ${Math.round((evidenceAudit.content_hash_coverage ?? 0) * 100)}%。`}
                   </p>
                 </div>
                 <span className="text-[9px] text-emerald-100 bg-emerald-400/10 px-2 py-1 rounded-full whitespace-nowrap">
-                  {statusLabel(evidenceAudit.status)}
+                  {statusLabel(evidenceAudit.status, locale)}
                 </span>
               </div>
-              <p className="text-[10px] text-neutral-500 mt-3">
-                已剔除重复网址 {evidenceAudit.duplicate_url_count ?? 0} 条、重复内容 {evidenceAudit.duplicate_content_count ?? 0} 条；
-                {evidenceAudit.top_domain
-                  ? `最高单域名占比 ${Math.round((evidenceAudit.top_domain_share ?? 0) * 100)}%（${evidenceAudit.top_domain}）`
-                  : "本次没有可计算的域名集中度"}。
-              </p>
             </Card>
           )}
         </div>
-      )}
-
-      {firecrawlCollector && firecrawlCollector.status !== "disabled" && (
-        <Card className="border-cyan-300/20">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="eyebrow">像消费者一样公开检索</div>
-              <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
-                系统会围绕价格、优缺点、真实使用、负面评价、竞品、售后和购买场景执行
-                {firecrawlCollector.query_count ?? research?.consumer_search_queries?.length ?? 0} 组泰文检索。
-                本次获得 {firecrawlCollector.result_count} 条通过质量检查的结果。
-              </p>
-            </div>
-            <span className="text-[9px] text-cyan-100 bg-cyan-400/10 px-2 py-1 rounded-full whitespace-nowrap">
-              {firecrawlCollector.query_count ?? 0} 组结构化查询
-            </span>
-          </div>
-          {!!research?.consumer_search_queries?.length && (
-            <p className="text-[10px] text-neutral-500 mt-3 break-words">
-              已完成 {firecrawlCollector.completed_queries ?? 0} 组主题；
-              有效证据目标 {research.evidence_target?.minimum ?? 80}–
-              {research.evidence_target?.maximum ?? 150} 条。
-            </p>
-          )}
-          <p className="text-[10px] text-amber-100/70 mt-2">
-            公开搜索摘要只作为发现线索；登录页、验证码和反爬页面不会进入证据，
-            搜索结果也不会冒充平台成交数据。
-          </p>
-        </Card>
       )}
 
       {!research?.evidence?.length ? (
@@ -2100,8 +2635,11 @@ function MarketIntelligenceSection({ data }: { data: ReportData }) {
           <div className="flex gap-3">
             <AlertTriangle size={17} className="text-amber-200 shrink-0 mt-0.5" />
             <p className="text-xs text-neutral-400 leading-relaxed">
-              本次没有取得可展示的公开网络资料。模拟仍使用已披露的官方宏观数据与模型先验，
-              不会伪造网页、评论或平台成交数据。
+              {locale === "en"
+                ? "No live external web pages were crawled during this run. The simulation relies strictly on versioned Thailand NSO macro distributions, the attached category retail benchmark panel, and disclosed MNL priors—never fabricating web excerpts or reviews."
+                : locale === "th"
+                  ? "ไม่มีการดึงหน้าเว็บภายนอกเพิ่มเติมในการรันครั้งนี้ การจำลองอ้างอิงข้อมูลมหภาค NSO ไทย ชุดข้อมูลราคาอ้างอิงในระบบ และพารามิเตอร์ตั้งต้นที่เปิดเผยไว้ โดยไม่สร้างรีวิวหรือข้อมูลเทียมขึ้นมาเอง"
+                  : "本次运行未执行外部实时网页抓取。仿真严格基于内置的泰国 NSO 版本化宏观数据、公开零售基准面板与显式披露的 MNL 先验，绝不伪造网页摘要或评论。"}
             </p>
           </div>
         </Card>
@@ -2115,15 +2653,12 @@ function MarketIntelligenceSection({ data }: { data: ReportData }) {
                     {item.platform}
                   </span>
                   <span className="text-[10px] text-cyan-100 bg-cyan-400/10 px-2 py-1 rounded-full">
-                    {SOURCE_TYPE_LABELS[item.source_type] ?? item.source_type}
+                    {SOURCE_TYPE_LABELS[item.source_type]?.[locale] ?? item.source_type}
                   </span>
-                  {item.data_status && (
-                    <span className="text-[10px] text-emerald-100 bg-emerald-400/10 px-2 py-1 rounded-full">
-                      {item.data_status === "observed_public_evidence" ? "公开观察证据" : "推断或假设"}
-                    </span>
-                  )}
                 </div>
-                <span className="text-[10px] text-neutral-500">证据等级 {item.evidence_grade}</span>
+                <span className="text-[10px] text-neutral-500">
+                  {locale === "en" ? `Grade ${item.evidence_grade}` : locale === "th" ? `ระดับ ${item.evidence_grade}` : `证据 ${item.evidence_grade} 级`}
+                </span>
               </div>
               <a
                 href={item.url}
@@ -2139,75 +2674,88 @@ function MarketIntelligenceSection({ data }: { data: ReportData }) {
                 </p>
               )}
               <div className="text-[9px] text-neutral-600 font-mono mt-3 break-all">
-                {COLLECTOR_LABELS[item.collector] ?? item.collector} · {item.collected_at} · {item.content_sha256.slice(0, 16)}
+                {COLLECTOR_LABELS[item.collector]?.[locale] ?? item.collector} · {item.collected_at} · {item.content_sha256.slice(0, 16)}
               </div>
-              {item.evidence_role && (
-                <p className="text-[10px] text-neutral-500 mt-2">用途：{item.evidence_role}</p>
-              )}
-              <p className="text-[10px] text-amber-100/70 mt-2">局限：{item.limitation}</p>
             </Card>
           ))}
         </div>
       )}
-
-      <Card>
-        <div className="eyebrow">这些资料如何参与结论</div>
-        <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
-          当前用于补充竞品、价格、评价主题、传播素材和风险问题；在没有客户订单、广告归因或
-          A/B 测试完成校准前，公开互动量不会直接修改购买率。
-        </p>
-      </Card>
     </div>
   );
 }
 
-function VisualEvidenceSection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 12. Visual Stimulus Audit
+// ─────────────────────────────────────────
+function VisualEvidenceSection({ data, locale }: { data: ReportData; locale: Locale }) {
   const visual = data.visual_evidence;
   if (!visual || visual.status !== "analyzed") return null;
   return (
     <section className="space-y-5">
       <div>
-        <div className="eyebrow mb-1">AI 视觉证据</div>
-        <h2 className="text-xl font-semibold text-white">产品图片如何进入本次模拟</h2>
-        <p className="text-xs text-neutral-400 mt-1">模型识别可见包装与设计信号，并以受限权重补充产品属性；不会从图片推断真实销量或成交。</p>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Multimodal Stimulus Audit" : locale === "th" ? "การวิเคราะห์ภาพสิ่งเร้าด้วยโมเดลภาษาและภาพ" : "视觉刺激特征识别"}
+        </div>
+        <h2 className="text-xl font-semibold text-white">
+          {locale === "en"
+            ? "Bounded Visual Attribute Extraction"
+            : locale === "th"
+              ? "การสกัดคุณลักษณะจากภาพสินค้าเข้าสู่แบบจำลองอย่างมีขอบเขต"
+              : "实验图片特征如何以受限权重进入模拟"}
+        </h2>
       </div>
       <Card>
-        <div className="text-sm text-neutral-200 leading-6">{visual.appearance_summary || "已完成视觉识别。"}</div>
-        <div className="mt-3 text-[10px] font-mono text-neutral-500">视觉模型：{visual.model_id || "已记录"} · 识别置信度：{formatPercent(visual.confidence ?? 0, 0)}</div>
+        <div className="text-sm text-neutral-200 leading-6">{visual.appearance_summary}</div>
+        <div className="mt-3 text-[10px] font-mono text-neutral-500">
+          Model: {visual.model_id || "—"} · Confidence: {formatPercent(visual.confidence ?? 0, 0)}
+        </div>
       </Card>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
-          <div className="eyebrow mb-2">可见产品信息</div>
+          <div className="eyebrow mb-2">{locale === "en" ? "Visible Claims" : locale === "th" ? "ข้อมูลที่ปรากฏบนภาพ" : "可见产品主张"}</div>
           <ul className="space-y-2 text-xs text-neutral-300">{(visual.visible_claims || []).map((item, index) => <li key={index}>• {item}</li>)}</ul>
         </Card>
         <Card>
-          <div className="eyebrow mb-2">视觉差异点</div>
+          <div className="eyebrow mb-2">{locale === "en" ? "Visual Differentiators" : locale === "th" ? "จุดแตกต่างทางสายตา" : "视觉差异点"}</div>
           <ul className="space-y-2 text-xs text-neutral-300">{(visual.visual_differentiators || []).map((item, index) => <li key={index}>• {item}</li>)}</ul>
         </Card>
         <Card>
-          <div className="eyebrow mb-2">需要验证的信任风险</div>
+          <div className="eyebrow mb-2">{locale === "en" ? "Trust Risks" : locale === "th" ? "ความเสี่ยงด้านความเชื่อมั่น" : "待验证信任风险"}</div>
           <ul className="space-y-2 text-xs text-neutral-300">{(visual.trust_risks || []).map((item, index) => <li key={index}>• {item}</li>)}</ul>
         </Card>
       </div>
-      {visual.limitation && <p className="text-[11px] text-neutral-500">限制：{visual.limitation}</p>}
     </section>
   );
 }
 
-function ConsumerVoicesSection({ data }: { data: ReportData }) {
-  const terms = reportTerms(data);
+// ─────────────────────────────────────────
+// 13. Qualitative Weak Signals
+// ─────────────────────────────────────────
+function ConsumerVoicesSection({ data, locale }: { data: ReportData; locale: Locale }) {
+  const terms = reportTerms(data, locale);
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">定性反馈与原因解释</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">消费者解释与模型细分</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Qualitative Weak Signals & Stratum Explanations" : locale === "th" ? "สัญญาณเชิงคุณภาพและคำอธิบายรายกลุ่มประชากร" : "定性弱信号与分群原因解释"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Structured Behavioral Drivers & MNL Stratum Diagnostics"
+            : locale === "th"
+              ? "การวินิจฉัยแรงจูงใจและอุปสรรคเชิงโครงสร้างตามกลุ่มประชากร"
+              : "结构化动机解释与离散选择分群诊断"}
+        </h2>
       </div>
 
       <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-900 flex items-start gap-3">
         <AlertTriangle size={15} className="text-neutral-500 shrink-0 mt-0.5" />
         <p className="text-xs text-neutral-300 font-light leading-relaxed">
-          说明：大语言模型（LLM）可用时，这里展示代表样本的结构化辅助判断；不可用时展示选择模型的人群摘要。
-          两者都不是真人访谈原话，也不会直接决定{terms.probability}。
+          {locale === "en"
+            ? `Methodological Boundary: When an LLM credential is supplied, representative structured weak-signal rationales appear below; when omitted, deterministic MNL stratum summaries are shown instead. Neither represents verbatim human interview transcripts nor directly overrides ${terms.probability}.`
+            : locale === "th"
+              ? `ขอบเขตระเบียบวิธีวิจัย: เมื่อเชื่อมต่อ LLM ระบบจะแสดงเหตุผลเชิงโครงสร้างของตัวแทนกลุ่มตัวอย่าง แต่หากไม่ได้เปิดใช้ ระบบจะแสดงบทสรุปจากกลุ่มย่อยในสมการ MNL แทน ทั้งสองกรณีไม่ใช่คำสัมภาษณ์ของมนุษย์จริงและไม่เข้าแทนที่${terms.probability}`
+              : `方法边界说明：启用 LLM 密钥时展示代表样本的结构化辅助判断；未启用时展示 MNL 选择模型的确定性分群摘要。两者均非真人访谈原话，也不会越界直接决定${terms.probability}。`}
         </p>
       </div>
 
@@ -2216,21 +2764,47 @@ function ConsumerVoicesSection({ data }: { data: ReportData }) {
           <>
             <Card>
               <p className="text-xs text-neutral-400">
-                本次没有可验证的大语言模型代表样本输出。以下内容来自选择模型的人群分群结果，仅用于解释主要驱动因素、
-                阻碍和渠道偏好，不应当作真实消费者访谈原话。
+                {locale === "en"
+                  ? "No live LLM weak-signal completions were executed in this baseline run (quantitative LLM weight = 0). Deterministic MNL stratum summaries are reported below without fabricating synthetic persona quotes."
+                  : locale === "th"
+                    ? "ไม่มีการเรียกใช้ LLM ในการประมวลผลชุดนี้ (น้ำหนักเชิงปริมาณของ LLM = 0) ด้านล่างคือบทสรุปเชิงกำหนดจากสมการ MNL รายกลุ่มประชากร โดยไม่มีการแต่งคำพูดจำลองขึ้นมาเอง"
+                    : "本次运行未调用大语言模型生成代表个体文本（LLM 定量权重 = 0）。以下为离散选择模型的确定性分群摘要，不伪造任何虚拟受访者原话。"}
               </p>
             </Card>
             {data.segments.slice(0, 5).map(segment => (
               <Card key={segment.segment_id ?? segment.name}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="text-sm text-white">{segment.name}</strong>
-                  <span className="text-[10px] px-2 py-1 rounded-full bg-amber-300/10 text-amber-200">模型摘要 · 非消费者原话</span>
+                  <strong className="text-sm text-white">{trData(segment.name, locale)}</strong>
+                  <span className="text-[10px] px-2 py-1 rounded-full bg-amber-300/10 text-amber-200">
+                    {locale === "en"
+                      ? "Deterministic Stratum Summary · Non-Verbatim"
+                      : locale === "th"
+                        ? "บทสรุปจากแบบจำลอง · ไม่ใช่คำพูดผู้บริโภคจริง"
+                        : "模型分群摘要 · 非访谈原话"}
+                  </span>
                 </div>
                 <p className="text-xs text-neutral-300 mt-3">
-                  主要驱动：{segment.drivers.join("、") || "未识别"}；主要阻碍：{segment.barriers.join("、") || "未识别"}。
+                  {locale === "en" ? (
+                    <>
+                      Primary utility drivers: {segment.drivers.map(d => trData(d, locale)).join(", ") || "—"};{" "}
+                      primary adoption barriers: {segment.barriers.map(b => trData(b, locale)).join(", ") || "—"}.
+                    </>
+                  ) : locale === "th" ? (
+                    <>
+                      ปัจจัยขับเคลื่อนหลัก: {segment.drivers.map(d => trData(d, locale)).join(", ") || "—"} ·{" "}
+                      อุปสรรคหลัก: {segment.barriers.map(b => trData(b, locale)).join(", ") || "—"}
+                    </>
+                  ) : (
+                    <>
+                      主要效用驱动：{segment.drivers.map(d => trData(d, locale)).join("、") || "—"}；
+                      主要采纳阻力：{segment.barriers.map(b => trData(b, locale)).join("、") || "—"}。
+                    </>
+                  )}
                 </p>
                 <p className="text-[10px] text-neutral-500 mt-2">
-                  模型选择概率 {formatPercent(segment.purchase_rate)} · 偏好渠道 {segment.preferred_channel || "尚未识别"}
+                  {terms.probability}: {formatPercent(segment.purchase_rate)} ·{" "}
+                  {locale === "en" ? "Preferred channel:" : locale === "th" ? "ช่องทางหลัก:" : "偏好渠道:"}{" "}
+                  {trData(segment.preferred_channel, locale) || "—"}
                 </p>
               </Card>
             ))}
@@ -2244,11 +2818,11 @@ function ConsumerVoicesSection({ data }: { data: ReportData }) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
                   <span className="font-medium text-white">{v.persona}</span>
                   <div className="flex items-center gap-3">
-                    <span className={cn("tag-label", s.tagClass)}>{s.label}</span>
-                    <span className="font-mono text-neutral-500">{v.segment}</span>
+                    <span className={cn("tag-label", s.tagClass)}>{s.label[locale]}</span>
+                    <span className="font-mono text-neutral-500">{trData(v.segment, locale)}</span>
                     {v.preferred_channel && (
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-neutral-900 text-neutral-400 border border-neutral-800">
-                        {v.preferred_channel}
+                        {trData(v.preferred_channel, locale)}
                       </span>
                     )}
                   </div>
@@ -2257,9 +2831,19 @@ function ConsumerVoicesSection({ data }: { data: ReportData }) {
                   &ldquo;{v.quote}&rdquo;
                 </blockquote>
                 <div className="p-3 rounded-lg bg-black border border-neutral-900 text-xs text-neutral-400 font-light space-y-1">
-                  <div><strong className="text-neutral-300 font-semibold">决策动机分析：</strong> {v.reasoning}</div>
+                  <div>
+                    <strong className="text-neutral-300 font-semibold">
+                      {locale === "en" ? "Utility Rationale:" : locale === "th" ? "การวิเคราะห์เหตุผล:" : "决策动机分析："}
+                    </strong>{" "}
+                    {v.reasoning}
+                  </div>
                   {v.price_reaction && (
-                    <div><strong className="text-neutral-300 font-semibold">对价格反应：</strong> {v.price_reaction}</div>
+                    <div>
+                      <strong className="text-neutral-300 font-semibold">
+                        {locale === "en" ? "Price Sensitivity:" : locale === "th" ? "ปฏิกิริยาต่อราคา:" : "对价格反应："}
+                      </strong>{" "}
+                      {v.price_reaction}
+                    </div>
                   )}
                 </div>
               </div>
@@ -2271,39 +2855,70 @@ function ConsumerVoicesSection({ data }: { data: ReportData }) {
   );
 }
 
-function SensitivitySection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 14. Parameter Sensitivity & Implied WTP
+// ─────────────────────────────────────────
+function SensitivitySection({ data, locale }: { data: ReportData; locale: Locale }) {
   const elasticity = data.price_elasticity || [];
   const midpoint = elasticity.length > 0 ? elasticity[Math.floor(elasticity.length / 2)] : null;
   const currencySymbol = data.currency_symbol ?? "฿";
-  const params = (data.implied_wtp || []).map(item => ({
-    name: ATTRIBUTE_LABELS[item.attribute] ?? item.attribute,
-    impact: Math.min(1, Math.abs(item.implied_wtp_thb) / Math.max(1, midpoint?.price ?? 1)),
-    desc: `属性评分提高 ${item.score_increase.toFixed(1)} 时，模型推算的先验边际支付意愿约为 ${currencySymbol}${item.implied_wtp_thb.toFixed(2)}`,
-  }));
+  const params = (data.implied_wtp || []).map(item => {
+    const attrName = ATTRIBUTE_LABELS[item.attribute]?.[locale] ?? item.attribute;
+    const desc =
+      locale === "en"
+        ? `A +${item.score_increase.toFixed(1)} unit attribute improvement yields an implied prior marginal WTP of ~${currencySymbol}${item.implied_wtp_thb.toFixed(2)}`
+        : locale === "th"
+          ? `เมื่อคะแนนคุณลักษณะเพิ่มขึ้น +${item.score_increase.toFixed(1)} ค่าความเต็มใจจ่ายส่วนเพิ่ม (Implied WTP) ตามพารามิเตอร์ตั้งต้นอยู่ที่ประมาณ ${currencySymbol}${item.implied_wtp_thb.toFixed(2)}`
+          : `属性评分提高 +${item.score_increase.toFixed(1)} 时，模型推算的先验边际支付意愿（WTP）约为 ${currencySymbol}${item.implied_wtp_thb.toFixed(2)}`;
+    return {
+      name: attrName,
+      impact: Math.min(1, Math.abs(item.implied_wtp_thb) / Math.max(1, midpoint?.price ?? 1)),
+      desc,
+    };
+  });
   if (midpoint && elasticity.length >= 3) {
     const lower = elasticity[Math.max(0, Math.floor(elasticity.length / 2) - 1)];
     params.unshift({
-      name: "价格自变量 (P)",
+      name: locale === "en" ? "Price Variable (P)" : locale === "th" ? "ตัวแปรราคา (P)" : "价格自变量 (P)",
       impact: Math.min(1, Math.abs(lower.purchase_rate - midpoint.purchase_rate) / Math.max(0.01, midpoint.purchase_rate)),
-      desc: `测试商品价格 P 从 ${currencySymbol}${midpoint.price} 调整至 ${currencySymbol}${lower.price} 时，模型选择概率由 ${formatPercent(midpoint.purchase_rate)} 变为 ${formatPercent(lower.purchase_rate)}`,
+      desc:
+        locale === "en"
+          ? `Shifting P from ${currencySymbol}${midpoint.price} to ${currencySymbol}${lower.price} moves choice probability from ${formatPercent(midpoint.purchase_rate)} to ${formatPercent(lower.purchase_rate)}`
+          : locale === "th"
+            ? `การปรับราคา P จาก ${currencySymbol}${midpoint.price} เป็น ${currencySymbol}${lower.price} เปลี่ยนความน่าจะเป็นในการเลือกจาก ${formatPercent(midpoint.purchase_rate)} เป็น ${formatPercent(lower.purchase_rate)}`
+            : `测试商品价格 P 从 ${currencySymbol}${midpoint.price} 调整至 ${currencySymbol}${lower.price} 时，模型选择概率由 ${formatPercent(midpoint.purchase_rate)} 变为 ${formatPercent(lower.purchase_rate)}`,
     });
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">结果敏感性</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">关键参数敏感性说明</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Marginal Utility & WTP Sensitivity" : locale === "th" ? "ความอ่อนไหวของพารามิเตอร์และค่า WTP" : "边际效用与参数敏感性"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Key Parameter Perturbations & Implied Marginal Willingness-to-Pay"
+            : locale === "th"
+              ? "การวิเคราะห์ความอ่อนไหวของตัวแปรหลักและความเต็มใจจ่ายส่วนเพิ่ม (Implied WTP)"
+              : "关键参数扰动响应与隐含边际支付意愿（WTP）"}
+        </h2>
       </div>
 
       <Card>
         <div className="space-y-4">
           {params.length === 0 && (
-            <p className="text-xs text-neutral-400">当前抽样配置未输出边际支付意愿（WTP）分解项。</p>
+            <p className="text-xs text-neutral-400">
+              {locale === "en"
+                ? "Implied marginal WTP decomposition was not computed for this cohort configuration."
+                : locale === "th"
+                  ? "การตั้งค่ากลุ่มตัวอย่างนี้ไม่ได้คำนวณแยกองค์ประกอบค่า WTP ส่วนเพิ่ม"
+                  : "当前抽样配置未输出边际支付意愿（WTP）分解项。"}
+            </p>
           )}
           {params.map((p, i) => (
             <div key={i} className="space-y-1">
-              <div className="flex justify-between text-xs font-light">
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-1 text-xs font-light">
                 <span className="text-white font-medium">{p.name}</span>
                 <span className="text-neutral-400">{p.desc}</span>
               </div>
@@ -2321,125 +2936,211 @@ function SensitivitySection({ data }: { data: ReportData }) {
   );
 }
 
-function MethodologySection({ data }: { data: ReportData }) {
+// ─────────────────────────────────────────
+// 15. Lineage & Methodological Appendix
+// ─────────────────────────────────────────
+function MethodologySection({ data, locale }: { data: ReportData; locale: Locale }) {
   const calibration = data.model_lineage?.calibration;
   const uncertainty = data.model_lineage?.uncertainty;
   const agentSignal = data.model_lineage?.agent_signal;
   const decisionJourney = data.model_lineage?.decision_journey;
   const category = data.model_lineage?.category;
+  const catKey = category?.category_key ?? data.category_key ?? "GENERAL_CONSUMER_PRODUCT";
+  const catName = CATEGORY_LABELS[catKey]?.[locale] ?? catKey;
+  const modelFam =
+    MODEL_LABELS[data.model_lineage?.model_family ?? ""]?.[locale] ??
+    data.model_lineage?.model_family ??
+    "—";
+  const intervalLbl =
+    UNCERTAINTY_LABELS[uncertainty?.interval_type ?? ""]?.[locale] ??
+    uncertainty?.interval_type ??
+    "—";
+  const compList =
+    (uncertainty?.components ?? [])
+      .map(c => UNCERTAINTY_LABELS[c]?.[locale] ?? c)
+      .join(locale === "zh" ? "；" : "; ") || "—";
+  const stageList =
+    (decisionJourney?.stages ?? [])
+      .map(st => funnelCopy(data, st, locale).label)
+      .join(locale === "zh" ? "、" : " → ") || "—";
+  const observedSourcesCount = (calibration?.sources ?? []).filter(s => s.observed).length;
+
   return (
     <div className="space-y-6">
       <div>
-        <div className="eyebrow mb-1">方法与数据来源</div>
-        <h2 className="text-base font-semibold text-white tracking-tight">数据血缘与方法附录</h2>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Empirical Provenance & Model Lineage" : locale === "th" ? "แหล่งที่มาของข้อมูลและภาคผนวกระเบียบวิธีวิจัย" : "数据血缘与方法论附录"}
+        </div>
+        <h2 className="text-base font-semibold text-white tracking-tight">
+          {locale === "en"
+            ? "Calibration Scope, Econometric Specification & Methodological Limitations"
+            : locale === "th"
+              ? "ขอบเขตการปรับเทียบ สมการเศรษฐมิติ และข้อจำกัดของแบบจำลอง"
+              : "校准范围、计量模型规格与方法局限披露"}
+        </h2>
       </div>
 
       <Card>
         <div className="space-y-4 text-xs text-neutral-300 font-light leading-relaxed">
           <p>
-            <strong className="text-white font-semibold">1. 人口数据校准与验证范围：</strong>{" "}
-            {calibrationLabel(calibration?.status ?? data.calibration_status, data.country_code, calibration?.calibration_scope ?? data.calibration_scope)}。
-            {calibrationClaim(calibration?.status ?? data.calibration_status, calibration?.claim, data.country_code, calibration?.calibration_scope ?? data.calibration_scope)}
-            {((calibration?.validation_scope?.choice_coefficients === "unvalidated_against_local_transactions") ||
-              (data.validation_scope?.choice_coefficients === "unvalidated_against_local_transactions")) && (
-              <span className="block mt-1 text-amber-300/90 font-normal">
-                实证验证声明：选择效用系数与行为特征基于当地特征设定（本地化专家先验），尚未经本地私有交易流水直接拟合，正式决策前建议结合试销回测。
-              </span>
-            )}
+            <strong className="text-white font-semibold">
+              {locale === "en"
+                ? "1. Demographic Calibration & Empirical Validation Scope:"
+                : locale === "th"
+                  ? "1. ขอบเขตการปรับเทียบข้อมูลประชากรและความตรงเชิงประจักษ์:"
+                  : "1. 人口数据校准与实证验证范围："}
+            </strong>{" "}
+            {calibrationLabel(locale, calibration?.status ?? data.calibration_status, data.country_code, calibration?.calibration_scope ?? data.calibration_scope)}.{" "}
+            {calibrationClaimText(locale, calibration?.claim)}
+            <span className="block mt-1 text-amber-300/90 font-normal">
+              {locale === "en"
+                ? "Orthogonal Validation Disclosure: Choice utility coefficients and behavioral traits represent localized expert priors (unvalidated_against_local_transactions); empirical DCE or trial holdout validation is advised prior to deployment."
+                : locale === "th"
+                  ? "คำชี้แจงการตรวจสอบความตรง: สัมประสิทธิ์อรรถประโยชน์การเลือกและคุณลักษณะเชิงพฤติกรรมเป็นพารามิเตอร์ผู้เชี่ยวชาญเฉพาะพื้นที่ซึ่งยังไม่ได้สอบเทียบกับข้อมูลธุรกรรมจริงระดับจุลภาค แนะนำให้ทำซ้ำด้วยการทดลองภาคสนาม"
+                  : "正交实证声明：选择效用系数与行为特征属于基于当地特征设定的本地化专家先验（尚未经本地私有微观交易流水直接拟合），正式决策前建议结合受控实验或试销回测。"}
+            </span>
           </p>
           <p>
-            <strong className="text-white font-semibold">2. 消费者选择模型：</strong>{" "}
-            {MODEL_LABELS[data.model_lineage?.model_family ?? ""] ?? data.model_lineage?.model_family ?? "未记录"}。
-            模型要求消费者在本项目方案、竞品和“不购买 / 不到店”之间进行选择；大语言模型的回答不会被直接平均成市场规模。
+            <strong className="text-white font-semibold">
+              {locale === "en" ? "2. Discrete-Choice Econometric Core:" : locale === "th" ? "2. สมการเศรษฐมิติการเลือกของผู้บริโภค:" : "2. 离散选择计量模型："}
+            </strong>{" "}
+            {modelFam}.{" "}
+            {locale === "en"
+              ? "Agents evaluate utility across the focal option, competitor alternatives, and an explicit no-purchase outside option; free-text LLM completions are never averaged into market share."
+              : locale === "th"
+                ? "ตัวแทนผู้บริโภคประเมินอรรถประโยชน์เปรียบเทียบระหว่างทางเลือกเป้าหมาย คู่แข่ง และทางเลือกไม่ซื้อ (Outside Option) โดยไม่นำข้อความตอบกลับจาก LLM มาเฉลี่ยเป็นส่วนแบ่งตลาด"
+                : "模型要求合成个体在被测标的、竞品集与显式“不购买/不到店”外部项之间进行随机效用选择；大语言模型文本绝不被直接平均折算为市场份额。"}
           </p>
           <p>
-            <strong className="text-white font-semibold">3. 多阶段消费决策：</strong>{" "}
-            本次使用 {decisionJourney?.consumer_parameter_count ?? "未记录"} 项消费者参数和{" "}
-            {decisionJourney?.advanced_choice_parameter_count ?? "未记录"} 项选择参数，依次模拟
-            {(decisionJourney?.stages ?? []).map(stage => funnelCopy(data, stage).label).join("、") || "基础选择流程"}。
+            <strong className="text-white font-semibold">
+              {locale === "en" ? "3. Multi-Stage Decision Journey:" : locale === "th" ? "3. ลำดับขั้นการตัดสินใจหลายระยะ:" : "3. 多阶段消费决策流水线："}
+            </strong>{" "}
+            {locale === "en"
+              ? `Parameterized with ${decisionJourney?.consumer_parameter_count ?? "—"} consumer covariates and ${decisionJourney?.advanced_choice_parameter_count ?? "—"} choice parameters across: ${stageList}.`
+              : locale === "th"
+                ? `กำหนดพารามิเตอร์ผู้บริโภค ${decisionJourney?.consumer_parameter_count ?? "—"} รายการ และพารามิเตอร์การเลือก ${decisionJourney?.advanced_choice_parameter_count ?? "—"} รายการ ผ่านขั้นตอน: ${stageList}`
+                : `共纳入 ${decisionJourney?.consumer_parameter_count ?? "—"} 项消费者协变量与 ${decisionJourney?.advanced_choice_parameter_count ?? "—"} 项选择参数，依次推演：${stageList}。`}
           </p>
           <p>
-            <strong className="text-white font-semibold">4. 结果区间与不确定性：</strong>{" "}
-            {UNCERTAINTY_LABELS[uncertainty?.interval_type ?? ""] ?? uncertainty?.interval_type ?? "未记录"}。
-            当前纳入：
-            {(uncertainty?.components ?? []).map(component => UNCERTAINTY_LABELS[component] ?? component).join("；") || "未记录"}。
-            历史回测误差：{uncertainty?.validated_forecast_error ?? "尚未建立，因此区间不是经过验证的销量置信区间"}。
+            <strong className="text-white font-semibold">
+              {locale === "en" ? "4. Interval Estimation & Uncertainty:" : locale === "th" ? "4. การประมาณค่าช่วงความไม่แน่นอน:" : "4. 结果区间与不确定性来源："}
+            </strong>{" "}
+            {intervalLbl}.{" "}
+            {locale === "en" ? `Incorporated components: ${compList}.` : locale === "th" ? `องค์ประกอบความไม่แน่นอนที่รวมแล้ว: ${compList}` : `已纳入不确定性分量：${compList}。`}
           </p>
           <p>
-            <strong className="text-white font-semibold">5. 大语言模型辅助信号：</strong>{" "}
-            本次状态为“{statusLabel(agentSignal?.status ?? "not_used")}”，定量结果中的有效权重为 {formatPercent(agentSignal?.effective_weight ?? 0)}，
-            完成代表样本 {agentSignal?.sample_size ?? 0} 个。不可用时系统不会用固定虚拟人物冒充真实研究结果。
+            <strong className="text-white font-semibold">
+              {locale === "en" ? "5. Bounded Qualitative LLM Signal:" : locale === "th" ? "5. สัญญาณเสริมเชิงคุณภาพจาก LLM:" : "5. 受限大语言模型辅助信号："}
+            </strong>{" "}
+            {locale === "en"
+              ? `Status: ${statusLabel(agentSignal?.status ?? "not_used", locale)} · Effective quantitative weight: ${formatPercent(agentSignal?.effective_weight ?? 0)} · Completed representative agents: ${agentSignal?.sample_size ?? 0}.`
+              : locale === "th"
+                ? `สถานะ: ${statusLabel(agentSignal?.status ?? "not_used", locale)} · น้ำหนักต่อผลเชิงปริมาณ: ${formatPercent(agentSignal?.effective_weight ?? 0)} · จำนวนตัวอย่างตัวแทน: ${agentSignal?.sample_size ?? 0} ราย`
+                : `运行状态：“${statusLabel(agentSignal?.status ?? "not_used", locale)}”，定量有效权重 ${formatPercent(agentSignal?.effective_weight ?? 0)}，完成代表样本 ${agentSignal?.sample_size ?? 0} 个。`}
           </p>
           <p>
-            <strong className="text-white font-semibold">6. 品类目标人群：</strong>{" "}
-            {CATEGORY_LABELS[category?.category_key ?? data.category_key ?? ""] ?? category?.category_key ?? data.category_key ?? "通用消费品"}；
-            占全部 AI 模拟消费人群 {formatPercent(category?.eligible_population_share ?? 1)}。
-            筛选依据：{eligibilityLabel(category?.eligibility_status)}。
+            <strong className="text-white font-semibold">
+              {locale === "en" ? "6. Category Eligibility Stratum:" : locale === "th" ? "6. การคัดกรองประชากรในหมวดหมู่:" : "6. 品类合格人群筛选："}
+            </strong>{" "}
+            {catName} ({formatPercent(category?.eligible_population_share ?? 1)}{" "}
+            {locale === "en" ? "of total synthetic cohort" : locale === "th" ? "ของประชากรสังเคราะห์ทั้งหมด" : "占全部合成人口"}
+            ) · {trData(category?.eligibility_status, locale) || "—"}.
           </p>
           <p>
-            <strong className="text-white font-semibold">7. 数据追溯：</strong>{" "}
-            已记录 {(calibration?.sources ?? []).filter(source => source.observed).length} 个真实观测数据源；
-            本报告运行编号为 <code className="text-white font-mono bg-neutral-900 px-1 py-0.5 rounded">{data.run_id}</code>，
-            可用于追查数据版本、模型版本和运行条件。
+            <strong className="text-white font-semibold">
+              {locale === "en" ? "7. Reproducibility & Traceability:" : locale === "th" ? "7. ความสามารถในการตรวจสอบย้อนกลับ:" : "7. 可复现数据追溯："}
+            </strong>{" "}
+            {locale === "en"
+              ? `${observedSourcesCount} verified public macro datasets linked · Run ID `
+              : locale === "th"
+                ? `เชื่อมโยงชุดข้อมูลสถิติสาธารณะที่ยืนยันแล้ว ${observedSourcesCount} รายการ · รหัสการรัน `
+                : `已关联 ${observedSourcesCount} 个官方公开观测数据源 · 本次运行唯一编号 `}
+            <code className="text-white font-mono bg-neutral-900 px-1 py-0.5 rounded">{data.run_id}</code>.
           </p>
           {(data.warnings || []).map((warning, index) => (
             <div key={index} className="p-3 rounded-lg bg-black/40 border border-neutral-900">
               <p className="text-neutral-300">
-                <strong className="text-white">限制 {index + 1}：</strong>{warningLabel(warning, data.country_code)}
+                <strong className="text-white">
+                  {locale === "en" ? `Limitation ${index + 1}: ` : locale === "th" ? `ข้อจำกัดที่ ${index + 1}: ` : `方法限制 ${index + 1}：`}
+                </strong>
+                {translateWarning(warning, locale)}
               </p>
               <span className="inline-block mt-2 text-[10px] px-2 py-0.5 rounded-full bg-amber-300/10 text-amber-200">
-                原因：{limitationReason(warning)}
+                {locale === "en" ? "Basis: " : locale === "th" ? "สาเหตุ: " : "成因："}
+                {translateLimitationReason(warning, locale)}
               </span>
             </div>
           ))}
         </div>
       </Card>
+
       <div>
-        <div className="eyebrow mb-1">证据有限时的保守估计</div>
-        <h3 className="text-sm font-semibold text-white">证据不足时仍保留的保守结果</h3>
-        <p className="text-xs text-neutral-400 mt-2">
-          当公开采集、官方接口或大语言模型不可用时，系统不会要求客户提供账号，也不会用伪造数据填空，而是保留可追溯的保守模型估计，
-          并同时说明证据等级、计算依据和使用边界。
-        </p>
+        <div className="eyebrow mb-1">
+          {locale === "en" ? "Evidence-Graded Output Summary" : locale === "th" ? "สรุปผลลัพธ์แยกตามระดับหลักฐาน" : "证据分级估计汇总"}
+        </div>
+        <h3 className="text-sm font-semibold text-white">
+          {locale === "en"
+            ? "Conservative Estimates & Explicit Epistemic Grades"
+            : locale === "th"
+              ? "ค่าประมาณเชิงอนุรักษ์และระดับความน่าเชื่อถือของหลักฐาน (B / C / D)"
+              : "各核心维度证据等级与使用边界（B / C / D 级）"}
+        </h3>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         {(data.evidence_estimates || []).map(item => (
           <Card key={item.topic}>
             <div className="flex items-center justify-between gap-3">
-              <strong className="text-xs text-white">{item.topic}</strong>
+              <strong className="text-xs text-white">{trData(item.topic, locale)}</strong>
               <span className={cn(
                 "text-[10px] px-2 py-1 rounded-full",
                 item.grade === "B" ? "bg-emerald-400/10 text-emerald-200" :
                 item.grade === "C" ? "bg-blue-400/10 text-blue-200" :
                 "bg-amber-300/10 text-amber-200"
-              )}>证据等级 {item.grade}</span>
+              )}>
+                {locale === "en" ? `Evidence Grade ${item.grade}` : locale === "th" ? `หลักฐานระดับ ${item.grade}` : `证据等级 ${item.grade}`}
+              </span>
             </div>
-            <p className="text-sm text-white mt-3">{item.result}</p>
+            <p className="text-sm text-white mt-3">{trData(item.result, locale)}</p>
             <p className="text-[10px] text-neutral-500 mt-2">
-              依据：{EVIDENCE_BASIS_LABELS[item.basis] ?? item.basis}
+              {locale === "en" ? "Basis: " : locale === "th" ? "ฐานการคำนวณ: " : "计算依据："}
+              {trData(item.basis, locale)}
             </p>
-            <p className="text-[10px] text-amber-100/70 mt-1">局限：{item.limitation}</p>
+            <p className="text-[10px] text-amber-100/70 mt-1">
+              {locale === "en" ? "Boundary: " : locale === "th" ? "ข้อจำกัด: " : "实证边界："}
+              {trData(item.limitation, locale)}
+            </p>
           </Card>
         ))}
       </div>
       <p className="text-[10px] text-neutral-500 leading-relaxed">
-        证据等级说明：B 级表示有可追溯的公开统计或市场证据，但不等于真实成交数据；C 级表示人口结构已有校准，
-        核心行为系数仍待验证；D 级表示主要用于方向判断和压力测试的已披露模型先验。
+        {locale === "en"
+          ? "Epistemic Grading Rubric: Grade B denotes traceable official statistics (Thailand NSO) or verified public retail offer panels; Grade C denotes macro-calibrated populations paired with unvalidated behavioral choice priors; Grade D denotes disclosed structural priors for directional counterfactual stress-testing."
+          : locale === "th"
+            ? "เกณฑ์ระดับหลักฐาน: ระดับ B หมายถึงสถิติทางการที่ตรวจสอบย้อนกลับได้ (NSO) หรือข้อมูลราคาขายปลีกสาธารณะ ระดับ C หมายถึงโครงสร้างประชากรปรับเทียบแล้วแต่ใช้พารามิเตอร์พฤติกรรมตั้งต้น และระดับ D หมายถึงสมมติฐานโครงสร้างสำหรับการทดสอบสถานการณ์จำลองเชิงทิศทาง"
+            : "证据分级准则：B 级表示具备可追溯官方汇总统计（NSO）或公开商品报价面板支撑；C 级表示宏观人口分布已校准、核心选择系数仍处待验证阶段；D 级表示用于反事实方向比较与压力测试的显式结构先验。"}
       </p>
+
       {!!data.evidence_acquisition?.collectors?.length && (
         <>
           <div>
-            <div className="eyebrow mb-1">证据采集状态</div>
-            <h3 className="text-sm font-semibold text-white">独立证据采集与降级状态</h3>
-            <p className="text-xs text-neutral-400 mt-2">
-              各采集器独立执行；单个平台失败不会阻断整份报告，系统会记录降级结果。
-            </p>
+            <div className="eyebrow mb-1">
+              {locale === "en" ? "Module Acquisition Status" : locale === "th" ? "สถานะการดึงข้อมูลรายโมดูล" : "独立证据源状态"}
+            </div>
+            <h3 className="text-sm font-semibold text-white">
+              {locale === "en"
+                ? "Independent Data Collectors & Fail-Open Fallbacks"
+                : locale === "th"
+                  ? "สถานะการทำงานของตัวรวบรวมข้อมูลและกลไกสำรอง"
+                  : "各独立数据源状态与保守回退记录"}
+            </h3>
           </div>
           <div className="grid md:grid-cols-2 gap-3">
             {data.evidence_acquisition.collectors.map(item => (
               <Card key={item.collector}>
                 <div className="flex items-start justify-between gap-3">
-                  <strong className="text-xs text-white">{COLLECTOR_LABELS[item.collector] ?? item.collector}</strong>
+                  <strong className="text-xs text-white">
+                    {COLLECTOR_LABELS[item.collector]?.[locale] ?? item.collector}
+                  </strong>
                   <span className={cn(
                     "text-[10px] px-2 py-1 rounded-full shrink-0",
                     item.status === "succeeded"
@@ -2448,12 +3149,22 @@ function MethodologySection({ data }: { data: ReportData }) {
                         ? "bg-neutral-700/50 text-neutral-300"
                         : "bg-amber-300/10 text-amber-200"
                   )}>
-                    {statusLabel(item.status)}
+                    {statusLabel(item.status, locale)}
                   </span>
                 </div>
                 <p className="text-[10px] text-neutral-500 mt-3">
-                  已取得 {item.result_count} 条记录
-                  {item.fallback_result ? `；数据不足时采用“${FALLBACK_LABELS[item.fallback_result] ?? item.fallback_result}”作为保守替代` : ""}
+                  {locale === "en"
+                    ? `${item.result_count} records linked`
+                    : locale === "th"
+                      ? `เชื่อมโยงข้อมูล ${item.result_count} รายการ`
+                      : `已关联 ${item.result_count} 条记录`}
+                  {item.fallback_result
+                    ? locale === "en"
+                      ? `; fallback applied: ${FALLBACK_LABELS[item.fallback_result]?.en ?? item.fallback_result}`
+                      : locale === "th"
+                        ? ` · ใช้ค่าสำรอง: ${FALLBACK_LABELS[item.fallback_result]?.th ?? item.fallback_result}`
+                        : `；缺省时采用“${FALLBACK_LABELS[item.fallback_result]?.zh ?? item.fallback_result}”`
+                    : ""}
                 </p>
               </Card>
             ))}
