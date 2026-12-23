@@ -199,9 +199,9 @@ export const TopHeader = TopBar;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-screen overflow-hidden bg-base text-neutral-100">
+    <div className="print-shell flex h-screen overflow-hidden bg-base text-neutral-100">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto bg-base">{children}</main>
+      <main className="print-main flex-1 overflow-y-auto bg-base">{children}</main>
     </div>
   );
 }

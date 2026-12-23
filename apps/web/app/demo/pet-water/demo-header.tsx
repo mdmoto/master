@@ -36,7 +36,7 @@ export function PetWaterDemoHeader() {
           </Link>
         }
       />
-      <div className="border-b border-blue-400/15 bg-blue-500/5 px-5 sm:px-8 py-3 text-xs text-blue-100/80">
+      <div className="no-print border-b border-blue-400/15 bg-blue-500/5 px-5 sm:px-8 py-3 text-xs text-blue-100/80">
         {t.note}
       </div>
     </>

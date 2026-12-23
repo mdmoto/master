@@ -348,7 +348,24 @@ body {
 }
 
 @media print {
-  body {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+
+  html,
+  body,
+  .print-shell,
+  .print-main,
+  .print-report-wrap,
+  .print-report-body {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #111111 !important;
   }
@@ -356,31 +373,78 @@ body {
   aside,
   header,
   nav,
-  button {
+  button,
+  .no-print {
     display: none !important;
   }
 
-  main {
-    display: block !important;
-    max-width: none !important;
-    overflow: visible !important;
-    padding: 16px !important;
+  .print-report-body {
+    padding: 0 !important;
   }
 
-  main * {
-    color: #111111 !important;
+  .print-report-body h1,
+  .print-report-body h2,
+  .print-report-body h3,
+  .print-report-body p,
+  .print-report-body span,
+  .print-report-body div,
+  .print-report-body strong,
+  .print-report-body li,
+  .print-report-body code,
+  .print-report-body blockquote {
+    color: #18181b !important;
   }
 
-  .surface-card,
+  .print-report-body .eyebrow {
+    color: #52525b !important;
+  }
+
+  .print-report-body .tag-positive {
+    color: #0f766e !important;
+  }
+
+  .print-report-body .tag-negative {
+    color: #b91c1c !important;
+  }
+
   .surface-card {
     break-inside: avoid;
-    border-color: #d4d4d4 !important;
+    page-break-inside: avoid;
+    border: 1px solid #d4d4d8 !important;
     background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .print-chapter-block {
+    margin-top: 24px !important;
+    padding-top: 18px !important;
+    border-top: 1.5px solid #e4e4e7 !important;
+  }
+
+  .print-chapter-header {
+    break-after: avoid;
+    page-break-after: avoid;
+    margin-bottom: 12px !important;
   }
 
   .bg-neutral-900,
   .bg-neutral-950,
-  .bg-black {
-    background: #ffffff !important;
+  .bg-black,
+  .bg-black\/40 {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+  }
+
+  svg {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .thai-vector-map {
+    background: #0b172a !important;
+    border-radius: 12px;
+    padding: 6px;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }

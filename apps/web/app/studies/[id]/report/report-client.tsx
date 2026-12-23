@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   CartesianGrid, LineChart, Line, ScatterChart, Scatter, ZAxis, Legend,
 } from "recharts";
-import { AlertTriangle, Download, Share2, MapPin, ShoppingBag } from "lucide-react";
+import { AlertTriangle, BookOpen, Download, FileText, Share2, MapPin, ShoppingBag } from "lucide-react";
 import { Card } from "@/components/ui";
 import { Locale, useLocale } from "@/lib/i18n";
 import { trData, translateLimitationReason, translateWarning } from "@/lib/report-i18n";
@@ -976,7 +976,9 @@ export function ReportClient({
   publicReportUrl?: string;
 }) {
   const { locale } = useLocale();
-  const [activeSection, setActiveSection] = useState<typeof SECTIONS[number]>("executive_summary");
+  const [activeSection, setActiveSection] = useState<typeof SECTIONS[number] | "all">("executive_summary");
+  const [printingFull, setPrintingFull] = useState(false);
+  const [preparingPdf, setPreparingPdf] = useState(false);
   const [reportData, setReportData] = useState<ReportData>(EMPTY_REPORT);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -985,6 +987,37 @@ export function ReportClient({
     (section !== "geo" || Boolean(reportData.geo_analysis))
     && (section !== "visual_evidence" || reportData.visual_evidence?.status === "analyzed")
   ));
+  const showAllSections = activeSection === "all" || printingFull;
+
+  useEffect(() => {
+    const handleAfterPrint = () => {
+      setPrintingFull(false);
+      setPreparingPdf(false);
+    };
+    window.addEventListener("afterprint", handleAfterPrint);
+    return () => window.removeEventListener("afterprint", handleAfterPrint);
+  }, []);
+
+  const handlePrintFullReport = () => {
+    if (activeSection === "all") {
+      window.print();
+      return;
+    }
+    setPreparingPdf(true);
+    setPrintingFull(true);
+    // Allow React to mount all 15 sections and Recharts ResponsiveContainers to measure real width before print dialog opens
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        setPreparingPdf(false);
+        window.print();
+      }, 380);
+    });
+  };
+
+  const handlePrintCurrentSection = () => {
+    setPrintingFull(false);
+    window.print();
+  };
 
   const shareReport = async () => {
     try {
@@ -1076,13 +1109,70 @@ export function ReportClient({
     );
   }
 
+  const renderSection = (sec: typeof SECTIONS[number]) => {
+    switch (sec) {
+      case "executive_summary":
+        return <ExecutiveSummarySection data={reportData} locale={locale} />;
+      case "market_response":
+        return <MarketResponseSection data={reportData} locale={locale} />;
+      case "segments":
+        return <SegmentsSection data={reportData} locale={locale} />;
+      case "sample_profile":
+        return <SampleProfileSection data={reportData} locale={locale} noAnim={showAllSections} />;
+      case "price_elasticity":
+        return <PriceElasticitySection data={reportData} locale={locale} noAnim={showAllSections} />;
+      case "scenarios":
+        return <ScenariosSection data={reportData} locale={locale} noAnim={showAllSections} />;
+      case "geo":
+        return <GeoAnalysisSection data={reportData} locale={locale} noAnim={showAllSections} />;
+      case "regional":
+        return <RegionalSection data={reportData} locale={locale} />;
+      case "channels":
+        return <ChannelsSection data={reportData} locale={locale} />;
+      case "social_dynamics":
+        return <SocialDynamicsSection data={reportData} locale={locale} noAnim={showAllSections} />;
+      case "market_intelligence":
+        return <MarketIntelligenceSection data={reportData} locale={locale} />;
+      case "visual_evidence":
+        return <VisualEvidenceSection data={reportData} locale={locale} />;
+      case "consumer_voices":
+        return <ConsumerVoicesSection data={reportData} locale={locale} />;
+      case "sensitivity":
+        return <SensitivitySection data={reportData} locale={locale} />;
+      case "methodology":
+        return <MethodologySection data={reportData} locale={locale} />;
+      default:
+        return null;
+    }
+  };
+
   return (
-    <div className="flex h-full">
+    <div className="print-report-wrap flex h-full">
       <aside className="w-56 shrink-0 border-r border-neutral-900 bg-base py-6 sticky top-0 h-screen overflow-y-auto">
-        <div className="px-4 mb-4">
+        <div className="px-4 mb-3">
           <span className="eyebrow">
             {locale === "en" ? "Report Sections" : locale === "th" ? "สารบัญรายงาน" : "报告章节"}
           </span>
+        </div>
+        <div className="px-2 mb-3 pb-3 border-b border-neutral-900">
+          <button
+            onClick={() => setActiveSection("all")}
+            className={cn(
+              "w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-2",
+              activeSection === "all"
+                ? "bg-blue-500/15 text-blue-200 border border-blue-400/30 font-semibold"
+                : "text-neutral-300 hover:text-white hover:bg-neutral-900/50 border border-neutral-800/70"
+            )}
+          >
+            <BookOpen size={13} className="shrink-0" />
+            <span className="truncate">
+              {locale === "en"
+                ? `Full Report (${visibleSections.length})`
+                : locale === "th"
+                  ? `ฉบับสมบูรณ์ (${visibleSections.length} บท)`
+                  : `完整全文视图 (${visibleSections.length} 章)`}
+            </span>
+          </button>
         </div>
         <nav className="space-y-1 px-2">
           {visibleSections.map(sec => (
@@ -1126,7 +1216,7 @@ export function ReportClient({
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto p-8 space-y-8 max-w-5xl">
+      <main className="print-report-body flex-1 overflow-y-auto p-8 space-y-8 max-w-5xl">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-neutral-900">
           <div>
             <div className="eyebrow mb-1">
@@ -1173,32 +1263,77 @@ export function ReportClient({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="no-print flex flex-wrap items-center gap-2 shrink-0">
             <button onClick={shareReport} className="btn-research-secondary text-xs py-1.5 px-3">
               <Share2 size={13} /> {locale === "en" ? "Share" : locale === "th" ? "แชร์" : "分享"}
             </button>
-            <button onClick={() => window.print()} className="btn-research-primary text-xs py-1.5 px-3">
-              <Download size={13} /> {locale === "en" ? "Print / PDF" : locale === "th" ? "พิมพ์ / PDF" : "打印 / 存 PDF"}
+            {activeSection !== "all" && (
+              <button
+                onClick={handlePrintCurrentSection}
+                className="btn-research-secondary text-xs py-1.5 px-3"
+                title={
+                  locale === "en"
+                    ? "Export only the currently selected chapter to PDF"
+                    : locale === "th"
+                      ? "ส่งออก PDF เฉพาะบทที่เปิดอยู่ปัจจุบัน"
+                      : "仅将当前选中的单个章节导出为 PDF"
+                }
+              >
+                <FileText size={13} />{" "}
+                {locale === "en" ? "Current Section PDF" : locale === "th" ? "PDF เฉพาะบทนี้" : "当前章节 PDF"}
+              </button>
+            )}
+            <button
+              onClick={handlePrintFullReport}
+              disabled={preparingPdf}
+              className="btn-research-primary text-xs py-1.5 px-3.5"
+              title={
+                locale === "en"
+                  ? "Compile all report chapters and charts into one complete PDF"
+                  : locale === "th"
+                    ? "รวมทุกบทและกราฟทั้งหมดเป็นไฟล์ PDF ฉบับสมบูรณ์ชุดเดียว"
+                    : "将全部章节与图表合并导出为整套完整 PDF 报告"
+              }
+            >
+              <Download size={13} />{" "}
+              {preparingPdf
+                ? locale === "en"
+                  ? "Compiling All Chapters…"
+                  : locale === "th"
+                    ? "กำลังรวมทุกบท…"
+                    : "正在排版全部章节…"
+                : locale === "en"
+                  ? "Export Full Report PDF"
+                  : locale === "th"
+                    ? "ส่งออก PDF ฉบับสมบูรณ์"
+                    : "导出整套完整 PDF"}
             </button>
           </div>
         </div>
-        {shareStatus && <p className="text-[11px] text-neutral-400 -mt-6">{shareStatus}</p>}
+        {shareStatus && <p className="no-print text-[11px] text-neutral-400 -mt-6">{shareStatus}</p>}
 
-        {activeSection === "executive_summary" && <ExecutiveSummarySection data={reportData} locale={locale} />}
-        {activeSection === "market_response" && <MarketResponseSection data={reportData} locale={locale} />}
-        {activeSection === "segments" && <SegmentsSection data={reportData} locale={locale} />}
-        {activeSection === "sample_profile" && <SampleProfileSection data={reportData} locale={locale} />}
-        {activeSection === "price_elasticity" && <PriceElasticitySection data={reportData} locale={locale} />}
-        {activeSection === "scenarios" && <ScenariosSection data={reportData} locale={locale} />}
-        {activeSection === "geo" && <GeoAnalysisSection data={reportData} locale={locale} />}
-        {activeSection === "regional" && <RegionalSection data={reportData} locale={locale} />}
-        {activeSection === "channels" && <ChannelsSection data={reportData} locale={locale} />}
-        {activeSection === "social_dynamics" && <SocialDynamicsSection data={reportData} locale={locale} />}
-        {activeSection === "market_intelligence" && <MarketIntelligenceSection data={reportData} locale={locale} />}
-        {activeSection === "visual_evidence" && <VisualEvidenceSection data={reportData} locale={locale} />}
-        {activeSection === "consumer_voices" && <ConsumerVoicesSection data={reportData} locale={locale} />}
-        {activeSection === "sensitivity" && <SensitivitySection data={reportData} locale={locale} />}
-        {activeSection === "methodology" && <MethodologySection data={reportData} locale={locale} />}
+        {showAllSections ? (
+          <div className="space-y-12">
+            {visibleSections.map((sec, idx) => (
+              <section
+                key={sec}
+                className={cn(idx > 0 && "print-chapter-block pt-10 border-t border-neutral-900")}
+              >
+                <div className="print-chapter-header flex items-center gap-2.5 mb-5">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-400/20">
+                    {String(idx + 1).padStart(2, "0")} / {String(visibleSections.length).padStart(2, "0")}
+                  </span>
+                  <span className="text-sm font-semibold text-white tracking-tight">
+                    {SECTION_LABELS_I18N[sec][locale]}
+                  </span>
+                </div>
+                {renderSection(sec)}
+              </section>
+            ))}
+          </div>
+        ) : (
+          renderSection(activeSection)
+        )}
       </main>
     </div>
   );
@@ -1536,7 +1671,7 @@ function SegmentsSection({ data, locale }: { data: ReportData; locale: Locale })
 // ─────────────────────────────────────────
 // 4. Price Elasticity
 // ─────────────────────────────────────────
-function PriceElasticitySection({ data, locale }: { data: ReportData; locale: Locale }) {
+function PriceElasticitySection({ data, locale, noAnim = false }: { data: ReportData; locale: Locale; noAnim?: boolean }) {
   const elasticity = data.price_elasticity || [];
   const terms = reportTerms(data, locale);
   const currencyCode = data.currency_code ?? "THB";
@@ -1607,8 +1742,8 @@ function PriceElasticitySection({ data, locale }: { data: ReportData; locale: Lo
               />
               <Tooltip contentStyle={{ background: "#131313", border: "1px solid #242424", borderRadius: 8, color: "#f5f5f7", fontSize: 12 }} formatter={(value, name) => name === terms.intent ? [`${Number(value).toFixed(1)}%`, name] : [`${Number(value).toFixed(1)}`, name]} />
               <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
-              <Line yAxisId="left" type="monotone" dataKey="purchase_rate_pct" name={terms.intent} stroke="#6ba0ff" strokeWidth={2.5} dot={{ r: 4, fill: "#6ba0ff" }} />
-              <Line yAxisId="right" type="monotone" dataKey="revenue_idx" name={revSeries} stroke="#5dd8c1" strokeWidth={2.5} strokeDasharray="4 4" dot={{ r: 4, fill: "#5dd8c1" }} />
+              <Line isAnimationActive={!noAnim} yAxisId="left" type="monotone" dataKey="purchase_rate_pct" name={terms.intent} stroke="#6ba0ff" strokeWidth={2.5} dot={{ r: 4, fill: "#6ba0ff" }} />
+              <Line isAnimationActive={!noAnim} yAxisId="right" type="monotone" dataKey="revenue_idx" name={revSeries} stroke="#5dd8c1" strokeWidth={2.5} strokeDasharray="4 4" dot={{ r: 4, fill: "#5dd8c1" }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -1629,7 +1764,7 @@ function PriceElasticitySection({ data, locale }: { data: ReportData; locale: Lo
 // ─────────────────────────────────────────
 // 5. Counterfactual Scenarios
 // ─────────────────────────────────────────
-function ScenariosSection({ data, locale }: { data: ReportData; locale: Locale }) {
+function ScenariosSection({ data, locale, noAnim = false }: { data: ReportData; locale: Locale; noAnim?: boolean }) {
   const terms = reportTerms(data, locale);
   const scenarios = data.scenarios || [];
 
@@ -1688,8 +1823,8 @@ function ScenariosSection({ data, locale }: { data: ReportData; locale: Locale }
               />
               <Tooltip contentStyle={{ background: "#131313", border: "1px solid #242424", borderRadius: 8, color: "#f5f5f7", fontSize: 12 }} formatter={(value, name) => name === terms.intent ? [`${Number(value).toFixed(1)}%`, name] : [`${Number(value).toFixed(1)}`, name]} />
               <Legend wrapperStyle={{ fontSize: 11, paddingTop: 4 }} />
-              <Bar yAxisId="left" dataKey="purchase_rate_pct" name={terms.intent} fill="#6ba0ff" radius={[4, 4, 0, 0]} />
-              <Bar yAxisId="right" dataKey="revenue_idx" name={revSeries} fill="#5dd8c1" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={!noAnim} yAxisId="left" dataKey="purchase_rate_pct" name={terms.intent} fill="#6ba0ff" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={!noAnim} yAxisId="right" dataKey="revenue_idx" name={revSeries} fill="#5dd8c1" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -1723,7 +1858,7 @@ function ScenariosSection({ data, locale }: { data: ReportData; locale: Locale }
 // ─────────────────────────────────────────
 // 6. Geospatial & Operations
 // ─────────────────────────────────────────
-function GeoAnalysisSection({ data, locale }: { data: ReportData; locale: Locale }) {
+function GeoAnalysisSection({ data, locale, noAnim = false }: { data: ReportData; locale: Locale; noAnim?: boolean }) {
   const geo = data.geo_analysis;
   if (!geo) {
     return (
@@ -1907,6 +2042,7 @@ function GeoAnalysisSection({ data, locale }: { data: ReportData; locale: Locale
                 <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <Tooltip contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 12 }} />
                 <Bar
+                  isAnimationActive={!noAnim}
                   dataKey="visits"
                   name={locale === "en" ? "Model Visits" : locale === "th" ? "จำนวนเข้าร้านจำลอง" : "模型访问量"}
                   fill="#6ba0ff"
@@ -1956,7 +2092,7 @@ function mapPoint(
 // ─────────────────────────────────────────
 // 7. Sample Profile (NSO 77-Province Map & Scatter)
 // ─────────────────────────────────────────
-function SampleProfileSection({ data, locale }: { data: ReportData; locale: Locale }) {
+function SampleProfileSection({ data, locale, noAnim = false }: { data: ReportData; locale: Locale; noAnim?: boolean }) {
   const sample = data.sample_profile;
   if (!sample) {
     return (
@@ -2029,7 +2165,7 @@ function SampleProfileSection({ data, locale }: { data: ReportData; locale: Loca
           <h3 className="text-sm font-semibold text-white">
             {locale === "en" ? "77-Province Synthetic Agent Dot Map" : locale === "th" ? "แผนที่จุดตัวแทนสังเคราะห์รายจังหวัด" : "77 府合成样本点状图"}
           </h3>
-          <svg viewBox="0 0 360 560" className="w-full h-[440px] mt-4" role="img" aria-label="Thailand NSO synthetic population distribution">
+          <svg viewBox="0 0 360 560" className="thai-vector-map w-full h-[440px] mt-4" role="img" aria-label="Thailand NSO synthetic population distribution">
             <defs>
               <linearGradient id="thai-map-fill" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#12233d" />
@@ -2115,8 +2251,8 @@ function SampleProfileSection({ data, locale }: { data: ReportData; locale: Loca
                 <ZAxis range={[18, 18]} />
                 <Tooltip cursor={{ strokeDasharray: "3 3" }} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} formatter={(value, name) => name === incAxisName ? [`${currencySymbol}${Number(value).toLocaleString()}`, name] : [value, name]} />
                 <Legend />
-                <Scatter name={eligLegend} data={eligible.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#67d9c4" fillOpacity={0.7} />
-                <Scatter name={otherLegend} data={other.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#718096" fillOpacity={0.35} />
+                <Scatter isAnimationActive={!noAnim} name={eligLegend} data={eligible.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#67d9c4" fillOpacity={0.7} />
+                <Scatter isAnimationActive={!noAnim} name={otherLegend} data={other.filter(point => (point.household_income_local ?? point.household_income_thb) <= p95Income)} fill="#718096" fillOpacity={0.35} />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
@@ -2142,7 +2278,7 @@ function SampleProfileSection({ data, locale }: { data: ReportData; locale: Loca
                 <XAxis dataKey="label" tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} tickFormatter={value => `${Math.round(Number(value) * 100)}%`} />
                 <Tooltip formatter={value => formatPercent(Number(value))} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} />
-                <Bar dataKey="share" name={shareBarName} fill="#6ba0ff" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={!noAnim} dataKey="share" name={shareBarName} fill="#6ba0ff" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -2158,7 +2294,7 @@ function SampleProfileSection({ data, locale }: { data: ReportData; locale: Loca
                 <XAxis dataKey="label" tick={{ fill: "#8793a8", fontSize: 10 }} />
                 <YAxis tick={{ fill: "#8793a8", fontSize: 10 }} tickFormatter={value => `${Math.round(Number(value) * 100)}%`} />
                 <Tooltip formatter={value => formatPercent(Number(value))} contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} />
-                <Bar dataKey="share" name={shareBarName} fill="#c19bff" radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={!noAnim} dataKey="share" name={shareBarName} fill="#c19bff" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -2318,7 +2454,7 @@ const SOCIAL_COLORS: Record<string, string> = {
   negative_review_shock: "#ff7d8f",
 };
 
-function SocialDynamicsSection({ data, locale }: { data: ReportData; locale: Locale }) {
+function SocialDynamicsSection({ data, locale, noAnim = false }: { data: ReportData; locale: Locale; noAnim?: boolean }) {
   const dynamics = data.social_dynamics || [];
   if (!dynamics.length) {
     return (
@@ -2392,7 +2528,7 @@ function SocialDynamicsSection({ data, locale }: { data: ReportData; locale: Loc
               <Tooltip contentStyle={{ background: "#091120", border: "1px solid #213456", borderRadius: 8, fontSize: 11 }} formatter={value => [`${Number(value).toFixed(1)}`, relIdxLbl]} />
               <Legend />
               {scenarios.map(([id, name]) => (
-                <Line key={id} type="monotone" dataKey={id} name={name} stroke={SOCIAL_COLORS[id] ?? "#ffffff"} strokeWidth={id === "baseline" ? 2 : 2.4} dot={{ r: 2 }} />
+                <Line isAnimationActive={!noAnim} key={id} type="monotone" dataKey={id} name={name} stroke={SOCIAL_COLORS[id] ?? "#ffffff"} strokeWidth={id === "baseline" ? 2 : 2.4} dot={{ r: 2 }} />
               ))}
             </LineChart>
           </ResponsiveContainer>
